@@ -99,11 +99,37 @@ $g.DrawPath($penPh, $frame)
 $g.FillPath($brPh, $path)
 $nucleo = New-Object System.Drawing.Pen (Col 90 0xe4 0xff 0xf7), ($s * 0.006)
 $g.DrawPath($nucleo, $path)
+
+# Toque CRT, como .app::before y .app::after: franja de barrido y viñeta (las líneas, al final).
+$franja = New-Object System.Drawing.RectangleF 0, ($s * 0.18), $s, ($s * 0.3)
+$brFranja = New-Object System.Drawing.Drawing2D.LinearGradientBrush $franja, (Col 0 0x38 0xf2 0xc4), (Col 0 0x38 0xf2 0xc4), 90.0
+$mezcla = New-Object System.Drawing.Drawing2D.ColorBlend 3
+$mezcla.Colors = @((Col 0 0x38 0xf2 0xc4), (Col 28 0x38 0xf2 0xc4), (Col 0 0x38 0xf2 0xc4))
+$mezcla.Positions = @([float]0, [float]0.5, [float]1)
+$brFranja.InterpolationColors = $mezcla
+$g.FillRectangle($brFranja, $franja)
+$elipse = New-Object System.Drawing.Drawing2D.GraphicsPath
+$elipse.AddEllipse(-$s * 0.21, -$s * 0.21, $s * 1.42, $s * 1.42)
+$brVineta = New-Object System.Drawing.Drawing2D.PathGradientBrush $elipse
+$brVineta.CenterColor = [System.Drawing.Color]::Transparent
+$brVineta.SurroundColors = @((Col 130 0 0 0))
+$brVineta.FocusScales = New-Object System.Drawing.PointF 0.58, 0.58
+$g.FillRectangle($brVineta, 0, 0, $s, $s)
 $g.ResetClip(); $g.Dispose()
 
 # Reducir al tamaño final.
 $final = NewBmp $Size; $og = Gfx $final
 $og.Clear([System.Drawing.Color]::Transparent)
-$og.DrawImage($img, 0, 0, $Size, $Size); $og.Dispose()
+$og.DrawImage($img, 0, 0, $Size, $Size)
+# Líneas de exploración sobre la imagen ya reducida, alineadas con sus píxeles (a 16-20 px no se verían).
+if ($Size -ge 24) {
+  $k = $Size / $s
+  $og.SetClip((RoundRect 0 0 $Size $Size ($radius * $k)))
+  $og.SmoothingMode = 'None'; $og.PixelOffsetMode = 'None'
+  if ($Size -ge 64) { $paso = [int]($Size / 64); $alto = [Math]::Max(1, [int]($paso / 3)); $alfa = 77 } else { $paso = 2; $alto = 1; $alfa = 60 }
+  $brLinea = New-Object System.Drawing.SolidBrush (Col $alfa 0 0 0)
+  for ($y = 0; $y -lt $Size; $y += $paso) { $og.FillRectangle($brLinea, 0, $y, $Size, $alto) }
+}
+$og.Dispose()
 $final.Save($Out, [System.Drawing.Imaging.ImageFormat]::Png)
 $final.Dispose(); $img.Dispose()
