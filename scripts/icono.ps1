@@ -100,14 +100,7 @@ $g.FillPath($brPh, $path)
 $nucleo = New-Object System.Drawing.Pen (Col 90 0xe4 0xff 0xf7), ($s * 0.006)
 $g.DrawPath($nucleo, $path)
 
-# Toque CRT, como .app::before y .app::after: franja de barrido y viñeta (las líneas, al final).
-$franja = New-Object System.Drawing.RectangleF 0, ($s * 0.18), $s, ($s * 0.3)
-$brFranja = New-Object System.Drawing.Drawing2D.LinearGradientBrush $franja, (Col 0 0x38 0xf2 0xc4), (Col 0 0x38 0xf2 0xc4), 90.0
-$mezcla = New-Object System.Drawing.Drawing2D.ColorBlend 3
-$mezcla.Colors = @((Col 0 0x38 0xf2 0xc4), (Col 28 0x38 0xf2 0xc4), (Col 0 0x38 0xf2 0xc4))
-$mezcla.Positions = @([float]0, [float]0.5, [float]1)
-$brFranja.InterpolationColors = $mezcla
-$g.FillRectangle($brFranja, $franja)
+# Toque CRT, como .app::after: viñeta (las líneas, al final).
 $elipse = New-Object System.Drawing.Drawing2D.GraphicsPath
 $elipse.AddEllipse(-$s * 0.21, -$s * 0.21, $s * 1.42, $s * 1.42)
 $brVineta = New-Object System.Drawing.Drawing2D.PathGradientBrush $elipse
