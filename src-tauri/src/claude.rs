@@ -65,7 +65,7 @@ pub fn preguntar(dir: &Path, modelo: &str, sistema: &str, texto: &str, limite: D
 
 /// Como `preguntar`, y además devuelve los tokens gastados por modelo.
 pub fn preguntar_uso(dir: &Path, modelo: &str, sistema: &str, texto: &str, limite: Duration) -> Result<(String, Vec<crate::tokens::Uso>), String> {
-    let exe = ejecutable().ok_or("Claude Code no está instalado (F5 → Claude).")?;
+    let exe = ejecutable().ok_or("Claude Code no está instalado (F6 → Claude).")?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let mut hijo = comando(&exe, dir)
         .args([

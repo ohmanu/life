@@ -5,8 +5,9 @@ const tabs = [
   { id: "hoy", key: "F1", label: "Hoy" },
   { id: "encargos", key: "F2", label: "Encargos" },
   { id: "dinero", key: "F3", label: "Dinero" },
-  { id: "redes", key: "F4", label: "Redes y código" },
-  { id: "conexiones", key: "F5", label: "Conexiones" },
+  { id: "codigo", key: "F4", label: "Código" },
+  { id: "ig", key: "F5", label: "IG" },
+  { id: "conexiones", key: "F6", label: "Conexiones" },
 ];
 ---
 <!doctype html>
@@ -148,7 +149,7 @@ const tabs = [
                   <span id="m-label">—</span>
                   <button type="button" class="btn" id="m-next" aria-label="Mes siguiente">▸</button>
                 </div>
-                <span class="muted" id="rv-info">SIN DATOS · CONECTA REVOLUT EN F5</span>
+                <span class="muted" id="rv-info">SIN DATOS · CONECTA REVOLUT EN F6</span>
               </div>
               <div class="msg" data-rv-msg role="status"></div>
             </div>
@@ -199,32 +200,15 @@ const tabs = [
           </div>
         </section>
 
-        <!-- REDES Y CÓDIGO -->
-        <section class="view" id="v-redes" role="tabpanel" aria-labelledby="tab-redes" hidden>
+        <!-- CÓDIGO -->
+        <section class="view" id="v-codigo" role="tabpanel" aria-labelledby="tab-codigo" hidden>
           <div class="grid">
             <div class="cell c-4 wide">
               <div class="cell-h"><h3>GitHub</h3><span class="jp">コード</span></div>
               <div class="kpi"><div class="v" data-k="streak">—</div><div class="sub" data-k="login"></div></div>
               <div class="rows" id="repos" style="margin-top:12px"></div>
             </div>
-            <div class="cell c-8">
-              <div class="cell-h"><h3 id="ig-h">Instagram</h3><span class="jp">写真</span></div>
-              <div class="kpis">
-                <div class="kpi"><div class="k">Seguidores</div><div class="v" data-i="seg">—</div><div class="d" data-i="seg_d"></div></div>
-                <div class="kpi"><div class="k">Alcance · 30 d</div><div class="v" data-i="reach">—</div><div class="d" data-i="reach_d"></div></div>
-                <div class="kpi"><div class="k">Visualizaciones · 30 d</div><div class="v" data-i="views">—</div><div class="d" data-i="views_d"></div></div>
-                <div class="kpi"><div class="k">Interacciones · 30 d</div><div class="v" data-i="inter">—</div><div class="d" data-i="inter_d"></div></div>
-              </div>
-              <svg class="heat-svg" id="ig-chart" viewBox="0 0 560 150" role="img" aria-label="Alcance diario de Instagram en los últimos 30 días y seguidores"></svg>
-              <div class="horas" id="ig-horas"></div>
-              <div class="foot"><span id="ig-sync">SIN CONECTAR</span><span>CADA HORA · SOLO LECTURA</span></div>
-            </div>
-            <div class="cell c-8" id="ig-posts-cell">
-              <div class="cell-h"><h3>Publicaciones</h3><span class="jp">投稿</span></div>
-              <div class="posts" id="ig-posts"></div>
-              <div class="foot"><span>ESTADÍSTICAS DE LAS 24 MÁS RECIENTES · META LAS DA CON HASTA 48 H DE RETRASO</span><span id="ig-posts-n"></span></div>
-            </div>
-            <div class="cell c-12" id="tk-cell">
+            <div class="cell c-8" id="tk-cell">
               <div class="cell-h"><h3>Claude · tokens por modelo</h3><span class="jp">トークン</span></div>
               <div class="kpis">
                 <div class="kpi"><div class="k">Hoy</div><div class="v" data-t="hoy">—</div><div class="d" data-t="hoy_d"></div></div>
@@ -236,6 +220,24 @@ const tabs = [
               <div class="legend" id="tk-legend"></div>
               <div class="tk-tablas"><div class="rows" id="tk-modelos"></div><div class="rows" id="tk-proyectos"></div></div>
               <div class="foot"><span id="tk-foot">SIN LEER</span><span>CLAUDE CODE Y LIFE · LOS CHATS DE CLAUDE.AI Y LOS LÍMITES DEL PLAN NO SE PUEDEN LEER</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- IG -->
+        <section class="view" id="v-ig" role="tabpanel" aria-labelledby="tab-ig" hidden>
+          <div class="grid">
+            <div class="cell c-8" id="ig-cell">
+              <div class="cell-h"><h3 id="ig-h">Instagram</h3><span class="jp">写真</span></div>
+              <div class="kpis">
+                <div class="kpi"><div class="k">Seguidores</div><div class="v" data-i="seg">—</div><div class="d" data-i="seg_d"></div></div>
+                <div class="kpi"><div class="k">Alcance · 30 d</div><div class="v" data-i="reach">—</div><div class="d" data-i="reach_d"></div></div>
+                <div class="kpi"><div class="k">Visualizaciones · 30 d</div><div class="v" data-i="views">—</div><div class="d" data-i="views_d"></div></div>
+                <div class="kpi"><div class="k">Interacciones · 30 d</div><div class="v" data-i="inter">—</div><div class="d" data-i="inter_d"></div></div>
+              </div>
+              <svg class="heat-svg" id="ig-chart" viewBox="0 0 560 150" role="img" aria-label="Alcance diario de Instagram en los últimos 30 días y seguidores"></svg>
+              <div class="horas" id="ig-horas"></div>
+              <div class="foot"><span id="ig-sync">SIN CONECTAR</span><span>CADA HORA · SOLO LECTURA</span></div>
             </div>
             <div class="cell c-4" data-youtube>
               <div class="cell-h"><h3 id="yt-h">YouTube</h3><span class="jp">動画</span></div>
@@ -249,6 +251,11 @@ const tabs = [
               <div class="rows" id="yt-videos"></div>
               <div class="rows yt-traf" id="yt-trafico"></div>
               <div class="foot"><span id="yt-sync">SIN CONECTAR</span><span>CADA HORA</span></div>
+            </div>
+            <div class="cell c-12" id="ig-posts-cell">
+              <div class="cell-h"><h3>Publicaciones</h3><span class="jp">投稿</span></div>
+              <div class="posts" id="ig-posts"></div>
+              <div class="foot"><span>ESTADÍSTICAS DE LAS 24 MÁS RECIENTES · META LAS DA CON HASTA 48 H DE RETRASO</span><span id="ig-posts-n"></span></div>
             </div>
           </div>
         </section>

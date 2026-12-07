@@ -1265,7 +1265,7 @@ fn avisar_banco(app: &AppHandle) -> Result<(), String> {
         .notification()
         .builder()
         .title("Revolut · renovar acceso")
-        .body(if dias < 0 { "El permiso del banco ha caducado. Renuévalo en LIFE → F5.".to_string() } else { format!("Al permiso del banco le quedan {dias} días. Renuévalo en LIFE → F5.") })
+        .body(if dias < 0 { "El permiso del banco ha caducado. Renuévalo en LIFE → F6.".to_string() } else { format!("Al permiso del banco le quedan {dias} días. Renuévalo en LIFE → F6.") })
         .show();
     db::set_ajuste(&conn, "aviso_banco", &hasta).map_err(|e| e.to_string())
 }
