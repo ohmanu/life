@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIFE · Pestaña Red</title>
+<meta name="claude:search" content="Propuesta de diseño para una pestaña Red en un panel personal de escritorio: estado del router, Wi-Fi y redes cercanas, dispositivos conectados y un diagnóstico que explica qué frena la conexión y qué se puede arreglar. Página de artbook en papel claro con una maqueta de consola de fósforo verde azulado.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;700&display=swap">
+<style>
+/* VOICE: técnica y tranquila, como la propuesta v2 aprobada; dice qué se puede y qué no.
+   IDEA: una página más del artbook de LIFE: papel impreso con un pliego de consola a sangre.
+   PICTURE: la maqueta de la pestaña Red en fósforo verde azulado, con datos de ejemplo.
+   COLOUR and TYPE: papel claro y tinta; el verde azulado y el coral solo dentro de la consola. Archivo + IBM Plex Mono.
+   LAYOUT: bandas de sección negras con franja gris; maqueta arriba, luego fuentes, diagnóstico, arreglos, fases y decisiones. */
+:root {
+  color-scheme: light;
+  --paper: #f4f5f6; --paper-2: #fff; --ink: #131316; --ink-2: #44454c; --grey: #8e909b;
+  --band: #c4c6cf; --rule: #d2d4db; --red: #c5161d;
+  --hud-bg: #03110f; --hud-bg-2: #082019; --hud: #38f2c4; --hud-2: #a3eedb; --hud-dim: #1b5a50; --hud-hi: #e4fff7; --hud-alert: #ff5a4a;
+  --glow: 0 0 6px rgba(56, 242, 196, .55);
+  --f-ui: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --f-data: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --f-jp: "Noto Sans JP", "Yu Gothic", sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { background: var(--paper); scroll-padding-top: 24px; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 var(--f-ui); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 max(16px, 4vw); }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+p { margin: 0 0 12px; max-width: 70ch; }
+:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+
+header.top { padding: 48px 0 28px; }
+.kicker { font: 13px var(--f-data); color: var(--grey); margin-bottom: 10px; }
+h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.05; font-weight: 800; font-stretch: 88%; letter-spacing: -.01em; }
+.lead { font-size: 17px; color: var(--ink-2); margin-top: 16px; }
+.lead b { color: var(--ink); }
+
+.band { margin-top: 56px; }
+.band::before { content: ""; display: block; height: 7px; border-top: 1px solid var(--band); border-bottom: 1px solid var(--band); }
+.band-top { background: var(--ink); color: var(--paper-2); display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px max(16px, 4vw); margin-top: 5px; }
+.band-top h2 { font-size: clamp(18px, 2.2vw, 22px); font-weight: 700; font-stretch: 92%; }
+.band-top .jp { font-family: var(--f-jp); font-size: 12px; color: var(--band); letter-spacing: .3em; white-space: nowrap; }
+.band-body { padding-top: 24px; }
+
+/* ---------- consola ---------- */
+.hud { background: var(--hud-bg); color: var(--hud-2); font-family: var(--f-data); font-size: 13px; padding: 14px; position: relative; overflow: hidden; }
+.hud::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.3) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 58%, rgba(0,0,0,.5) 100%); }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--hud-dim); padding-bottom: 8px; margin-bottom: 12px; }
+.tabs span { padding: 3px 9px; border: 1px solid var(--hud-dim); color: var(--hud-dim); font-size: 12px; }
+.tabs span b { font-weight: 500; margin-right: 6px; }
+.tabs .on { color: var(--hud-bg); background: var(--hud); border-color: var(--hud); }
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; }
+.cell { background: var(--hud-bg-2); padding: 12px; position: relative; border: 1px solid rgba(56,242,196,.12); }
+.cell::before, .cell::after { content: ""; position: absolute; width: 8px; height: 8px; border: 1px solid var(--hud); }
+.cell::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+.cell::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+.c4 { grid-column: span 4; } .c5 { grid-column: span 5; } .c7 { grid-column: span 7; } .c8 { grid-column: span 8; } .c12 { grid-column: span 12; }
+.ch { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.ch h3 { font: 600 12px var(--f-data); letter-spacing: .14em; text-transform: uppercase; color: var(--hud); text-shadow: var(--glow); }
+.ch .jp { font-family: var(--f-jp); font-size: 11px; color: var(--hud-dim); letter-spacing: .2em; }
+.big { font-size: clamp(22px, 3vw, 30px); color: var(--hud-hi); text-shadow: var(--glow); line-height: 1.1; white-space: nowrap; }
+.sub { color: var(--hud-dim); font-size: 12px; }
+.alert { color: var(--hud-alert); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin-top: 10px; }
+.kv dt { color: var(--hud-dim); } .kv dd { margin: 0; text-align: right; white-space: nowrap; }
+.meter { height: 8px; background: rgba(56,242,196,.12); margin: 8px 0 4px; }
+.meter i { display: block; height: 100%; background: var(--hud-alert); box-shadow: 0 0 6px rgba(255,90,74,.6); }
+.fig { position: relative; height: 130px; }
+.fig svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.devs { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.devs th { text-align: left; color: var(--hud-dim); font-weight: 400; padding: 3px 6px; border-bottom: 1px solid var(--hud-dim); }
+.devs td { padding: 4px 6px; border-bottom: 1px solid rgba(56,242,196,.08); white-space: nowrap; }
+.devs td.r, .devs th.r { text-align: right; }
+.tag { border: 1px solid currentColor; padding: 0 5px; font-size: 11px; }
+.diag { list-style: none; margin: 0; padding: 0; }
+.diag li { display: grid; grid-template-columns: 4.6em 1fr auto; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid rgba(56,242,196,.08); }
+.diag .sev { font-size: 11px; }
+.diag .fix { border: 1px solid var(--hud); color: var(--hud); padding: 2px 8px; font-size: 11.5px; white-space: nowrap; }
+.diag .fix.guia { border-color: var(--hud-dim); color: var(--hud-dim); }
+.foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; font-size: 11px; color: var(--hud-dim); }
+.sample { font: 12px var(--f-data); color: var(--grey); margin-top: 8px; }
+
+/* ---------- papel ---------- */
+table.t { width: 100%; border-collapse: collapse; font-size: 15px; background: var(--paper-2); }
+.t th { text-align: left; font-weight: 600; padding: 10px 12px; border-bottom: 2px solid var(--ink); font-size: 14px; }
+.t td { padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.t td:first-child { font-weight: 600; }
+.t .m { font-family: var(--f-data); font-size: 13px; color: var(--ink-2); }
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.card { background: var(--paper-2); border-top: 3px solid var(--ink); padding: 16px; }
+.card h3 { font-size: 18px; margin-bottom: 6px; }
+.card .who { font: 13px var(--f-data); color: var(--grey); margin-bottom: 10px; }
+.card ul { margin: 0; padding-left: 18px; } .card li { margin-bottom: 6px; }
+.card.no { border-top-color: var(--red); }
+.note { border-left: 3px solid var(--red); padding: 4px 0 4px 14px; margin-top: 20px; }
+ol.fases { margin: 0; padding: 0; list-style: none; counter-reset: f; display: grid; gap: 12px; }
+ol.fases li { counter-increment: f; display: grid; grid-template-columns: 3.2em 1fr; gap: 12px; background: var(--paper-2); padding: 14px 16px; }
+ol.fases li::before { content: "R" counter(f); font: 600 20px var(--f-data); color: var(--red); }
+ol.fases b { display: block; }
+.q { display: grid; gap: 12px; }
+.q div { background: var(--paper-2); padding: 14px 16px; }
+.q b { display: block; margin-bottom: 4px; }
+.folio { margin: 56px 0 40px; padding-top: 10px; border-top: 1px solid var(--rule); font: 12px var(--f-data); color: var(--grey); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+@media (max-width: 900px) { .c4, .c5, .c7, .c8 { grid-column: span 12; } .cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  table { font-size: 13px; }
+  .stack thead { display: none; } .stack tr { display: grid; padding-block: 10px; border-bottom: 1px solid var(--rule); }
+  .stack td { display: flow-root; border: 0; padding: 3px 0; padding-inline-start: 8em; text-align: start; }
+  .stack td::before { content: attr(data-l); float: inline-start; width: 7.5em; margin-inline-start: -8em; white-space: normal; font-weight: 400; color: var(--grey); }
+  .devs .opt { display: none; }
+  .diag li { grid-template-columns: 1fr auto; } .diag .sev { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .barrido { animation: barre 6s linear infinite; }
+  @keyframes barre { from { transform: translateX(-30%); } to { transform: translateX(130%); } }
+}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="kicker">LIFE · propuesta de pestaña nueva · 08.12.2026</div>
+    <h1>Red: qué frena tu conexión, dicho en una pantalla</h1>
+    <p class="lead">Una pestaña <b>F6 Red</b> (Conexiones pasaría a F7) que muestra el router, tu Wi-Fi, las redes de alrededor y los dispositivos de casa, mide la calidad cada minuto y explica <b>por qué va lento y qué hacer</b>. LIFE arregla lo que está en tu PC. Lo del router, de entrada, lo guía, porque escribir en él rompe la regla de «solo lectura».</p>
+    <p class="lead">Al preparar esto he mirado tu Wi-Fi real: <b>31 % de señal en 5 GHz</b> (canal 36) y 144 Mb/s de enlace. Con esa señal, el primer sospechoso de la lentitud no es el operador, sino la distancia o las paredes hasta el router.</p>
+  </header>
+</div>
+
+<div class="wrap">
+  <div class="hud" role="img" aria-label="Maqueta de la pestaña Red con datos de ejemplo">
+    <div class="tabs"><span><b>F1</b>Hoy</span><span><b>F2</b>Encargos</span><span><b>F3</b>Dinero</span><span><b>F4</b>Código</span><span><b>F5</b>IG</span><span class="on"><b>F6</b>Red</span><span><b>F7</b>Conexiones</span></div>
+    <div class="grid">
+      <div class="cell c4">
+        <div class="ch"><h3>Router</h3><span class="jp">ルーター</span></div>
+        <div class="big">EN LÍNEA</div>
+        <div class="sub">fibra · 12 d sin reiniciar</div>
+        <dl class="kv">
+          <dt>Puerta de enlace</dt><dd>192.168.1.1</dd>
+          <dt>Latencia router</dt><dd class="alert">38 ms</dd>
+          <dt>Latencia internet</dt><dd>46 ms</dd>
+          <dt>Pérdida · 1 h</dt><dd>2,1 %</dd>
+          <dt>DNS</dt><dd>18 ms</dd>
+        </dl>
+      </div>
+      <div class="cell c4">
+        <div class="ch"><h3>Tu Wi-Fi</h3><span class="jp">無線</span></div>
+        <div class="big alert">31 %</div>
+        <div class="meter"><i style="width:31%"></i></div>
+        <div class="sub">señal débil · 5 GHz · canal 36 · 802.11ax</div>
+        <dl class="kv">
+          <dt>Enlace</dt><dd>144 ↓ · 103 ↑ Mb/s</dd>
+          <dt>Prueba de velocidad</dt><dd>118 ↓ · 92 ↑ Mb/s</dd>
+          <dt>Con carga</dt><dd class="alert">+84 ms</dd>
+        </dl>
+      </div>
+      <div class="cell c4">
+        <div class="ch"><h3>Redes cercanas</h3><span class="jp">周辺</span></div>
+        <div class="fig"><svg id="canales" aria-label="Redes cercanas por canal"></svg></div>
+        <div class="sub">11 redes · 2,4 GHz saturada · tu canal 36, libre</div>
+      </div>
+      <div class="cell c7">
+        <div class="ch"><h3>Diagnóstico</h3><span class="jp">診断</span></div>
+        <ul class="diag" id="diag"></ul>
+      </div>
+      <div class="cell c5">
+        <div class="ch"><h3>Latencia · 24 h</h3><span class="jp">遅延</span></div>
+        <div class="fig"><svg id="lat" aria-label="Latencia al router y a internet en 24 horas"></svg></div>
+        <div class="foot"><span>— router  ┄ internet</span><span>CADA MINUTO</span></div>
+      </div>
+      <div class="cell c12">
+        <div class="ch"><h3>Dispositivos · 9 en casa</h3><span class="jp">機器</span></div>
+        <table class="devs"><thead><tr><th>Nombre</th><th class="opt">Fabricante</th><th>IP</th><th class="opt">Visto</th><th class="r">Estado</th></tr></thead><tbody id="devs"></tbody></table>
+        <div class="foot"><span>ARP + BARRIDO DE LA RED · NOMBRES POR mDNS, NetBIOS Y UPnP · TÚ PUEDES RENOMBRARLOS</span><span>CADA 15 MIN</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="sample">Maqueta con datos de ejemplo, salvo la señal, la banda, el canal y el enlace del Wi-Fi, que son los de tu PC hoy.</div>
+</div>
+
+<section class="band"><div class="band-top"><h2>De dónde sale cada dato</h2><span class="jp">情報源</span></div>
+<div class="wrap band-body">
+  <p>Todo se lee desde tu PC, sin servidor y sin enviar nada fuera. Lo único que sale de casa son los pings a un servidor público y la prueba de velocidad, que lanzas tú.</p>
+  <table class="t stack"><thead><tr><th>Dato</th><th>Cómo lo lee LIFE</th><th>Administrador</th><th>Límite</th></tr></thead><tbody>
+    <tr><td>Tu Wi-Fi</td><td>API Wi-Fi de Windows (lo mismo que <span class="m">netsh wlan</span>): red, banda, canal, señal, enlace</td><td>No</td><td>Windows 11 pide activar el permiso de ubicación para ver nombres de red</td></tr>
+    <tr><td>Redes cercanas</td><td>Lista de puntos de acceso de esa misma API: canal, banda y señal de cada uno</td><td>No</td><td>Mismo permiso de ubicación</td></tr>
+    <tr><td>Dispositivos</td><td>Tabla ARP + un ping a cada dirección de la red local; nombres por mDNS, NetBIOS y UPnP; fabricante por el prefijo de la MAC (tabla del IEEE empaquetada)</td><td>No</td><td>Móviles con MAC aleatoria salen como «privado»; los nombras tú una vez</td></tr>
+    <tr><td>Calidad</td><td>Ping al router, al DNS y a un servidor público cada minuto: latencia, variación y pérdida; tiempo de resolver un nombre</td><td>No</td><td>—</td></tr>
+    <tr><td>Velocidad</td><td>Prueba bajo demanda contra los servidores públicos de Cloudflare, midiendo también la latencia con la línea cargada</td><td>No</td><td>Gasta unos 100–300 MB por prueba; nunca automática</td></tr>
+    <tr><td>Router</td><td>UPnP IGD, si el router lo tiene activo: conexión WAN, tiempo encendido, bytes y IP pública. Sin UPnP, solo lo que se ve desde fuera (ping, puerta de enlace)</td><td>No</td><td>Leer el panel web del router exige su contraseña y depende del modelo</td></tr>
+    <tr><td>Este PC</td><td>Tráfico total del adaptador y conexiones abiertas por programa</td><td>No</td><td>Los bytes por programa necesitan administrador; sin él, solo cuántas conexiones tiene cada uno</td></tr>
+  </tbody></table>
+  <p class="note">Lo que no puede saber: qué dispositivo de casa gasta más ancho de banda. Eso solo lo sabe el router, y la mayoría de routers de operador no lo dan por UPnP.</p>
+</div></section>
+
+<section class="band"><div class="band-top"><h2>Qué diagnostica</h2><span class="jp">診断規則</span></div>
+<div class="wrap band-body">
+  <p>Reglas fijas sobre las medidas, como las categorías de Dinero. Si Claude Code está conectado, el parte del día puede resumirlas en una frase, como ya hace con lo demás.</p>
+  <table class="t stack"><thead><tr><th>Problema</th><th>Cómo lo detecta</th><th>Qué propone</th></tr></thead><tbody id="reglas"></tbody></table>
+</div></section>
+
+<section class="band"><div class="band-top"><h2>Qué puede arreglar</h2><span class="jp">修復</span></div>
+<div class="wrap band-body">
+  <p>Cada arreglo es un botón con confirmación. LIFE mide antes y después, y guarda lo que hizo y si mejoró.</p>
+  <div class="cols">
+    <div class="card"><h3>En tu PC, sin permisos</h3><div class="who">un clic</div><ul>
+      <li>Vaciar la caché DNS</li><li>Renovar la IP (DHCP), para el 169.254 o un conflicto</li><li>Reconectar el Wi-Fi o pasar a la otra banda si el router la anuncia con otro nombre</li><li>Señalar qué programa de este PC está descargando (OneDrive, Windows Update…) para que lo pauses</li></ul></div>
+    <div class="card"><h3>En tu PC, con administrador</h3><div class="who">Windows pregunta cada vez</div><ul>
+      <li>Reiniciar el adaptador de red</li><li>Cambiar el DNS por uno más rápido (y deshacerlo)</li><li>Quitar el ahorro de energía del adaptador Wi-Fi</li><li>Restablecer la pila de red (Winsock), como último recurso</li></ul></div>
+    <div class="card no"><h3>En el router</h3><div class="who">guiado, salvo que lo autorices</div><ul>
+      <li>Cambiar de canal o de ancho de canal</li><li>Activar QoS contra la latencia con carga</li><li>Reiniciarlo, bloquear un dispositivo desconocido</li><li>LIFE dice qué tocar y abre el panel del router; no escribe en él</li></ul></div>
+  </div>
+  <p class="note">Escribir en el router chocaría con «todas las integraciones son de solo lectura». Además, exigiría guardar su contraseña (en el Administrador de credenciales, como las demás) y automatizar un panel distinto en cada modelo. Por eso la propuesta lo deja guiado.</p>
+</div></section>
+
+<section class="band"><div class="band-top"><h2>Por fases</h2><span class="jp">段階</span></div>
+<div class="wrap band-body">
+  <ol class="fases">
+    <li><div><b>Ver</b>Celdas Tu Wi-Fi, Redes cercanas y Latencia; medición cada minuto guardada en <span class="m">life.db</span> (24 h al minuto, luego por hora).</div></li>
+    <li><div><b>Dispositivos</b>Barrido cada 15 min, nombres y fabricantes, renombrar a mano, aviso de Windows ante un dispositivo nuevo.</div></li>
+    <li><div><b>Diagnóstico y arreglos en el PC</b>Las reglas de arriba, la prueba de velocidad y los arreglos sin permisos; los de administrador, uno a uno con la petición de Windows.</div></li>
+    <li><div><b>Router</b>Lectura por UPnP si tu router lo permite; si no, la celda Router se queda con lo que se ve desde el PC.</div></li>
+  </ol>
+</div></section>
+
+<section class="band"><div class="band-top"><h2>Lo que tienes que decidir</h2><span class="jp">決定</span></div>
+<div class="wrap band-body q">
+  <div><b>¿Arreglos con administrador?</b>Windows pediría permiso en cada uno. Sin ellos, quedan los cuatro del primer grupo.</div>
+  <div><b>¿El router, solo guiado o con excepción?</b>La propuesta: solo guiado. Una excepción solo para «reiniciar el router» exigiría su contraseña y saber el modelo exacto.</div>
+  <div><b>¿Permiso de ubicación de Windows?</b>Sin él, LIFE no ve los nombres de las redes ni las redes cercanas, solo la señal de la tuya.</div>
+  <div><b>¿Barrido de la red cada 15 minutos?</b>Es un ping corto a cada dirección de casa. Algún antivirus o router lo puede marcar como escaneo.</div>
+</div></section>
+
+<div class="wrap"><div class="folio"><span>LIFE · propuesta Red</span><span>sigue la estética de la v2 aprobada</span></div></div>
+
+<script>
+{
+  const NS = "http://www.w3.org/2000/svg";
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const diag = [
+    ["ALTA", "alert", "Señal débil (31 %): el router está lejos o tras paredes. Es lo que más resta ahora.", "Guía", true],
+    ["ALTA", "alert", "La latencia sube 84 ms con la línea cargada: hay cola en el router (bufferbloat).", "Guía", true],
+    ["MEDIA", "", "Pérdida del 2,1 % hasta el router: es el Wi-Fi, no la fibra.", "Reconectar", false],
+    ["MEDIA", "", "El adaptador Wi-Fi está en ahorro de energía.", "Quitar", false],
+    ["INFO", "", "Dispositivo nuevo desde ayer: «privado» (MAC aleatoria).", "Nombrar", false],
+  ];
+  document.getElementById("diag").innerHTML = diag.map(([s, c, t, b, g]) =>
+    `<li><span class="sev ${c}">${esc(s)}</span><span>${esc(t)}</span><span class="fix${g ? " guia" : ""}">${esc(b)}</span></li>`).join("");
+
+  const devs = [
+    ["Este PC", "Intel", ".139", "ahora", "TÚ"], ["Router", "—", ".1", "ahora", ""], ["Móvil", "privado", ".142", "ahora", ""],
+    ["Televisor", "LG", ".120", "hace 2 h", ""], ["Altavoz", "Google", ".131", "ahora", ""], ["Portátil", "Apple", ".150", "ayer", ""],
+    ["Impresora", "HP", ".160", "hace 3 d", ""], ["Bombilla", "Espressif", ".171", "ahora", ""], ["Sin nombre", "privado", ".188", "ahora", "NUEVO"],
+  ];
+  document.getElementById("devs").innerHTML = devs.map(([n, f, ip, v, e]) =>
+    `<tr><td>${esc(n)}</td><td class="opt">${esc(f)}</td><td>192.168.1${esc(ip)}</td><td class="opt">${esc(v)}</td><td class="r">${e ? `<span class="tag${e === "NUEVO" ? " alert" : ""}">${esc(e)}</span>` : ""}</td></tr>`).join("");
+
+  const reglas = [
+    ["Señal débil", "Señal por debajo del 40 % (≈ −70 dBm)", "Acercar el router o un repetidor; si 2,4 GHz llega mejor, pasar a esa banda"],
+    ["Canal saturado", "Tres o más redes fuertes en tu canal, o solapadas en 2,4 GHz", "El canal más libre, con el paso a paso para tu router"],
+    ["Wi-Fi o operador", "Latencia o pérdida al router frente a la de internet", "Si falla ya el router, es el Wi-Fi; si solo falla fuera, es la fibra"],
+    ["Cola en el router", "La latencia sube más de 50 ms durante la prueba de velocidad", "Activar QoS o SQM en el router, si lo tiene"],
+    ["DNS lento", "Resolver un nombre tarda más de 100 ms", "Vaciar la caché; con administrador, un DNS más rápido"],
+    ["Sin IP", "Dirección 169.254.x.x o puerta de enlace que no responde", "Renovar la IP; si sigue, reiniciar el adaptador"],
+    ["Enlace bajo", "Velocidad de enlace muy por debajo de lo que permite la banda", "Revisar el ahorro de energía y el controlador del adaptador"],
+    ["Este PC acapara", "Mucho tráfico del adaptador con OneDrive, Windows Update o descargas abiertas", "Pausarlos mientras trabajas"],
+    ["Dispositivo nuevo", "Una MAC que LIFE no había visto", "Aviso de Windows para nombrarlo o comprobar quién es"],
+  ];
+  document.getElementById("reglas").innerHTML = reglas.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+
+  const H = { hud: "#38f2c4", dim: "#1b5a50", hi: "#e4fff7", alert: "#ff5a4a" };
+  const canales = [[1, 62], [1, 40], [6, 75], [6, 48], [6, 30], [6, 22], [11, 55], [11, 35], [36, 31, 1], [44, 58], [100, 20]];
+  const lat = Array.from({ length: 96 }, (_, i) => { const t = i / 96; return [8 + 22 * Math.max(0, Math.sin((t - .55) * Math.PI * 2)) + (i % 7 === 3 ? 18 : 0) + (i * 37 % 11) * .8, 0]; })
+    .map(([r], i) => [r, r + 7 + (i * 53 % 9)]);
+
+  const svgC = document.getElementById("canales"), svgL = document.getElementById("lat");
+  const draw = () => {
+    {
+      const W = svgC.clientWidth, Hh = svgC.clientHeight, b = Hh - 16;
+      const pos = c => c <= 14 ? 8 + (c - 1) / 13 * (W * .45 - 16) : W * .52 + (c - 36) / 128 * (W * .48 - 8);
+      let s = `<line x1="0" y1="${b}" x2="${W}" y2="${b}" stroke="${H.dim}"/>`;
+      s += `<text x="4" y="${Hh - 3}" fill="${H.dim}" font-size="10">2,4 GHz</text><text x="${W * .52}" y="${Hh - 3}" fill="${H.dim}" font-size="10">5 GHz</text>`;
+      for (const [c, q, tuya] of canales) {
+        const x = pos(c), h = q / 100 * (b - 8), w = c <= 14 ? W * .09 : W * .05;
+        s += `<path d="M${x - w} ${b} Q${x} ${b - h * 2} ${x + w} ${b}" fill="${tuya ? H.alert : H.hud}" fill-opacity="${tuya ? .35 : .08}" stroke="${tuya ? H.alert : H.hud}" stroke-opacity="${tuya ? 1 : .5}"/>`;
+      }
+      svgC.innerHTML = s;
+    }
+    {
+      const W = svgL.clientWidth, Hh = svgL.clientHeight, max = 70, y = v => Hh - 4 - v / max * (Hh - 12);
+      const pts = k => lat.map((p, i) => `${(i / (lat.length - 1) * W).toFixed(1)},${y(p[k]).toFixed(1)}`).join(" ");
+      svgL.innerHTML = `<line x1="0" y1="${y(30)}" x2="${W}" y2="${y(30)}" stroke="${H.dim}" stroke-dasharray="2 3"/>
+        <text x="${W - 4}" y="${y(30) - 3}" text-anchor="end" fill="${H.dim}" font-size="10">30 ms</text>
+        <polyline points="${pts(1)}" fill="none" stroke="${H.hud}" stroke-opacity=".45" stroke-dasharray="3 3"/>
+        <polyline points="${pts(0)}" fill="none" stroke="${H.hud}" stroke-width="1.5" style="filter:drop-shadow(0 0 3px ${H.hud})"/>`;
+    }
+  };
+  const ro = new ResizeObserver(draw); ro.observe(svgC); ro.observe(svgL);
+}
+</script>
+</body>
+</html>
