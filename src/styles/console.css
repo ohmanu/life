@@ -448,7 +448,7 @@ body.cerrando .cierre::after { animation: cierrePunto .95s linear forwards; }
 .esq .nodo { cursor: var(--cur-link); }
 .esq .nodo:hover .caja, .esq .nodo:focus .caja { stroke: var(--ph); }
 .esq .nodo:focus { outline: none; }
-.leyenda { display: flex; gap: var(--s4); flex-wrap: wrap; font-size: 11px; color: var(--text); margin-top: var(--s2); }
+.leyenda { display: flex; gap: var(--s4); flex-wrap: wrap; font-size: 11px; color: var(--text); margin-top: var(--s4); }
 .leyenda svg { width: 34px; height: 8px; vertical-align: middle; margin-right: 6px; }
 .leyenda .alerta { color: var(--alert); }
 .meter { height: 8px; background: var(--hi-tint); margin: var(--s2) 0 var(--s1); }

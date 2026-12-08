@@ -171,7 +171,7 @@ function pintarEsquema(v: RedView, forzar = true) {
   const grupos = GRUPOS.map(([n, ts]) => [n, nodos.filter(x => ts.includes(x.tipo))] as [string, Nodo[]]).filter(g => g[1].length);
   $("red-esq-h").textContent = `Esquema de red · ${nodos.length} dispositivo${nodos.length === 1 ? "" : "s"}`;
 
-  const CW = W < 520 ? 74 : 92, CH = 94, estrecho = W < 680;
+  const CW = W < 520 ? 74 : 92, CH = 102, estrecho = W < 680;
   const corto = (s: string) => s.length > (CW < 80 ? 9 : 12) ? s.slice(0, CW < 80 ? 8 : 11) + "…" : s;
   const ipCorta = (ip: string) => CW < 80 ? "." + ip.split(".").pop() : ip;
   const nodo = (x: number, y: number, t: string, n: string, ip: string, cls: string, mac: string | null) =>
@@ -180,7 +180,7 @@ function pintarEsquema(v: RedView, forzar = true) {
       <rect class="caja" x="-19" y="-19" width="38" height="38"/>
       <path class="esquina" d="M-19 -11V-19H-11M19 11V19H11"/>
       <use href="#i-${t}" class="ico" x="-12" y="-12" width="24" height="24"/>
-      <text class="lb" y="33" text-anchor="middle">${esc(corto(n))}</text>${ip ? `<text class="ip" y="45" text-anchor="middle">${esc(ipCorta(ip))}</text>` : ""}</g>`;
+      <text class="lb" y="38" text-anchor="middle">${esc(corto(n))}</text>${ip ? `<text class="ip" y="51" text-anchor="middle">${esc(ipCorta(ip))}</text>` : ""}</g>`;
 
   const rx = W / 2, ry = 118;
   let s = `<path class="ln" d="M${rx} 44V${ry - 19}" stroke-width="2"/>`;
@@ -213,8 +213,8 @@ function pintarEsquema(v: RedView, forzar = true) {
     const hx = estrecho ? x0 : izq + usadas * CW / 2, hy = y0 - 34, lomo = izq + 4;
     const pos = (k: number) => [izq + CW / 2 + (k % cols) * CW, y0 + 22 + Math.floor(k / cols) * CH];
     const filas = Math.ceil(l.length / cols);
-    s += estrecho ? `<path class="ln" d="M${rx} ${ry + 19}V${ry + 58}H14V${hy - 4}H${hx - 4}" stroke-width="1.5"/>`
-                  : `<path class="ln" d="M${rx} ${ry + 19}V${ry + 58}H${hx}V${hy - 12}" stroke-width="1.5"/>`;
+    s += estrecho ? `<path class="ln" d="M${rx} ${ry + 19}V${ry + 64}H14V${hy - 4}H${hx - 4}" stroke-width="1.5"/>`
+                  : `<path class="ln" d="M${rx} ${ry + 19}V${ry + 64}H${hx}V${hy - 12}" stroke-width="1.5"/>`;
     s += `<text class="hub" x="${hx}" y="${hy}" text-anchor="${estrecho ? "start" : "middle"}">${esc(n)} · ${l.length}</text>`;
     s += `<path class="ln" d="M${hx} ${hy + 6}V${hy + 12}H${lomo}V${pos((filas - 1) * cols)[1] - 36}" stroke-width="1.2"/>`;
     l.forEach((d, k) => {
@@ -225,7 +225,7 @@ function pintarEsquema(v: RedView, forzar = true) {
     l.forEach((d, k) => {
       const [cx, cy] = pos(k);
       s += nodo(cx, cy, d.tipo, d.nombre, d.ip, d.clase, d.mac);
-      H = Math.max(H, cy + 54);
+      H = Math.max(H, cy + 62);
     });
   }
   const r = v.router;
