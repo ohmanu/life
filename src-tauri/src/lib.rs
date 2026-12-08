@@ -6,6 +6,7 @@ mod gmail;
 mod instagram;
 mod movimiento;
 mod red;
+mod router;
 mod secrets;
 mod tokens;
 mod youtube;
@@ -426,6 +427,9 @@ struct RedView {
     arreglos: Vec<db::Arreglo>,
     barrido: Option<String>,
     barriendo: bool,
+    /// Última lectura del panel del router (solo si hay usuario y contraseña guardados).
+    panel: Option<router::Panel>,
+    panel_conectado: bool,
 }
 
 fn red_view(app: &AppHandle, local: Option<red::Local>, wifi: red::WifiEstado) -> Result<RedView, String> {
@@ -444,6 +448,8 @@ fn red_view(app: &AppHandle, local: Option<red::Local>, wifi: red::WifiEstado) -
         arreglos: db::arreglos(&conn).map_err(e)?,
         barrido: json("red_barrido"),
         barriendo: BARRIENDO.load(std::sync::atomic::Ordering::Relaxed),
+        panel: json("red_panel").and_then(|s| serde_json::from_str(&s).ok()),
+        panel_conectado: secrets::get("router_pass").ok().flatten().is_some(),
     })
 }
 
@@ -573,6 +579,151 @@ fn red_latencia() -> Option<f64> {
     let mut v: Vec<f64> = (0..3).filter_map(|_| red::ping(red::INTERNET, 1500)).collect();
     v.sort_by(|a, b| a.total_cmp(b));
     v.get(v.len() / 2).copied()
+}
+
+// ── Panel del router (router.rs) ─────────────────────────────────────────
+
+fn router_credenciales() -> Result<(String, String), String> {
+    let u = secrets::get("router_user")?.ok_or("Falta conectar el panel del router (F7).")?;
+    let p = secrets::get("router_pass")?.ok_or("Falta conectar el panel del router (F7).")?;
+    Ok((u, p))
+}
+
+fn router_puerta() -> Result<String, String> {
+    Ok(red::local().ok_or("Sin red.")?.puerta)
+}
+
+/// Entra, lee y sale siempre (el panel admite pocas sesiones a la vez).
+async fn router_leer(usuario: &str, clave: &str) -> Result<router::Panel, String> {
+    let s = router::entrar(&router_puerta()?, usuario, clave).await?;
+    let p = router::leer(&s).await;
+    s.salir().await;
+    p
+}
+
+fn router_guardar_panel(app: &AppHandle, p: Option<&router::Panel>) -> Result<(), String> {
+    let state = app.state::<Db>();
+    let conn = state.0.lock().map_err(|e| e.to_string())?;
+    match p {
+        Some(p) => db::set_ajuste(&conn, "red_panel", &serde_json::to_string(p).map_err(|e| e.to_string())?),
+        None => db::set_ajuste(&conn, "red_panel", ""),
+    }
+    .map_err(|e| e.to_string())
+}
+
+/// Comprueba el usuario y la contraseña del panel entrando una vez, y los guarda en las credenciales.
+#[tauri::command]
+async fn router_conectar(app: AppHandle, usuario: String, clave: String) -> Result<router::Panel, String> {
+    let (u, c) = (usuario.trim().to_string(), clave);
+    if u.is_empty() || c.is_empty() {
+        return Err("Escribe el usuario y la contraseña del panel.".into());
+    }
+    let p = router_leer(&u, &c).await?;
+    secrets::set("router_user", &u)?;
+    secrets::set("router_pass", &c)?;
+    router_guardar_panel(&app, Some(&p))?;
+    log::info!("router: conectado {} {}", p.modelo, p.firmware);
+    Ok(p)
+}
+
+#[tauri::command]
+fn router_olvidar(app: AppHandle) -> Result<(), String> {
+    secrets::delete("router_user")?;
+    secrets::delete("router_pass")?;
+    router_guardar_panel(&app, None)
+}
+
+/// «Revisar router»: lee el panel ahora.
+#[tauri::command]
+async fn router_revisar(app: AppHandle) -> Result<router::Panel, String> {
+    let (u, c) = router_credenciales()?;
+    let p = router_leer(&u, &c).await?;
+    router_guardar_panel(&app, Some(&p))?;
+    Ok(p)
+}
+
+/// ¿Hay router e internet? Dos comprobaciones seguidas buenas, tras dar tiempo a que el Wi-Fi vuelva.
+fn router_red_vuelve(puerta: std::net::Ipv4Addr, segundos: u64) -> bool {
+    let t0 = std::time::Instant::now();
+    std::thread::sleep(std::time::Duration::from_secs(8));
+    let mut buenas = 0;
+    while t0.elapsed() < std::time::Duration::from_secs(segundos) {
+        if red::ping(puerta, 1000).is_some() && red::ping(red::INTERNET, 1500).is_some() {
+            buenas += 1;
+            if buenas >= 2 {
+                return true;
+            }
+        } else {
+            buenas = 0;
+        }
+        std::thread::sleep(std::time::Duration::from_secs(3));
+    }
+    false
+}
+
+/// Aplica una propuesta en el router. Guarda lo que había y, si en 90 s no vuelven el router e
+/// internet, lo deshace (si el router sigue al alcance).
+#[tauri::command]
+async fn router_arreglar(app: AppHandle, id: String) -> Result<db::Arreglo, String> {
+    let (u, c) = router_credenciales()?;
+    let host = router_puerta()?;
+    let puerta: std::net::Ipv4Addr = host.parse().map_err(|_| "Puerta de enlace rara.")?;
+    let s = router::entrar(&host, &u, &c).await?;
+    let p = match router::leer(&s).await {
+        Ok(p) => p,
+        Err(e) => {
+            s.salir().await;
+            return Err(e);
+        }
+    };
+    let Some(prop) = p.propuestas.iter().find(|x| x.id == id).cloned() else {
+        s.salir().await;
+        router_guardar_panel(&app, Some(&p))?;
+        return Err("Ese arreglo ya no hace falta: el router ha cambiado desde la última revisión.".into());
+    };
+    let antes = tauri::async_runtime::spawn_blocking(red_latencia).await.ok().flatten();
+    let r = router::cambiar(&s, &p, &prop.cambio).await;
+    s.salir().await;
+    let (ok, detalle) = match r {
+        Err(e) => (false, Some(e)),
+        Ok(()) => {
+            let vuelve = tauri::async_runtime::spawn_blocking(move || router_red_vuelve(puerta, 90)).await.unwrap_or(false);
+            if vuelve {
+                (true, None)
+            } else if red::ping(puerta, 1500).is_some() {
+                // Hay router pero no internet: se deshace.
+                let des = async {
+                    let s = router::entrar(&host, &u, &c).await?;
+                    let p2 = router::leer(&s).await;
+                    let r = match p2 {
+                        Ok(p2) => router::cambiar(&s, &p2, &prop.deshacer).await,
+                        Err(e) => Err(e),
+                    };
+                    s.salir().await;
+                    r
+                }
+                .await;
+                (false, Some(match des {
+                    Ok(()) => "Internet no volvió tras el cambio: se dejó como estaba.".to_string(),
+                    Err(e) => format!("Internet no volvió y no se pudo deshacer: {e}. Reinicia el router si sigue sin ir."),
+                }))
+            } else {
+                (false, Some("El PC no ve el router tras el cambio, así que no se puede deshacer desde aquí: conecta el PC por cable o reinicia el router (vuelve a lo guardado).".into()))
+            }
+        }
+    };
+    let despues = tauri::async_runtime::spawn_blocking(red_latencia).await.ok().flatten();
+    if let Ok(p) = router_leer(&u, &c).await {
+        let _ = router_guardar_panel(&app, Some(&p));
+    }
+    let arr = db::Arreglo { ts: gmail::utc(chrono::Utc::now()), accion: format!("router:{id}"), antes, despues, ok, detalle };
+    {
+        let state = app.state::<Db>();
+        let conn = state.0.lock().map_err(|e| e.to_string())?;
+        db::guardar_arreglo(&conn, &arr).map_err(|e| e.to_string())?;
+    }
+    log::info!("router: arreglo {} ok={}", arr.accion, arr.ok);
+    Ok(arr)
 }
 
 /// Un arreglo en este PC. Los de administrador piden permiso a Windows; en el router no se toca nada.
@@ -1740,6 +1891,10 @@ pub fn run() {
             red_velocidad,
             red_arreglar,
             red_dispositivo,
+            router_conectar,
+            router_olvidar,
+            router_revisar,
+            router_arreglar,
             red_conocidos,
             red_abrir
         ])

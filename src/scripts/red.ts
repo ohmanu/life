@@ -1,6 +1,7 @@
 /* Pestaña Red (F6): esquema de dispositivos, router, conexión, redes cercanas, diagnóstico, latencia y
  * dispositivos. Los datos llegan de Rust (`red_status`); fuera de Tauri se pinta con datos de ejemplo.
- * Los arreglos se hacen en este PC (los de administrador piden permiso a Windows); el router, solo guiado. */
+ * Los arreglos se hacen en este PC (los de administrador piden permiso a Windows) y, con el panel del router
+ * conectado (F7), también en el router: solo al pulsar, un cambio cada vez y con vuelta atrás si internet no vuelve. */
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
@@ -21,10 +22,17 @@ type Router = {
   ip_publica: string | null; recibidos: number | null; enviados: number | null; bajada_max: number | null; subida_max: number | null; leido: string;
 };
 type Velocidad = { bajada_mbps: number; subida_mbps: number; reposo_ms: number | null; carga_ms: number | null; ts: string };
+type RadioPanel = { inst: string; banda: string; encendida: boolean; auto: boolean; canal: number; ancho: string; potencia: string };
+type Propuesta = { id: string; sev: "alta" | "media" | "info"; texto: string };
+type Panel = {
+  ts: string; modelo: string; firmware: string; radios: RadioPanel[]; redes: [string, string][]; clientes_wifi: number;
+  vecinas: { ssid: string; canal: number; senal: number }[]; band_steering: boolean; propuestas: Propuesta[];
+};
 type Arreglo = { ts: string; accion: string; antes: number | null; despues: number | null; ok: boolean; detalle: string | null };
 export type RedView = {
   local: Local | null; wifi: WifiEstado; dispositivos: Dispositivo[]; medidas: Medida[]; router: Router | null;
   velocidad: Velocidad | null; arreglos: Arreglo[]; barrido: string | null; barriendo: boolean;
+  panel?: Panel | null; panel_conectado?: boolean;
 };
 
 const TAURI = "__TAURI_INTERNALS__" in window;
@@ -252,6 +260,17 @@ function ultimas(v: RedView, min: number) {
   return v.medidas.filter(m => new Date(m.ts).getTime() >= desde);
 }
 
+const banda = (b: string) => b.startsWith("5") ? "5 GHz" : "2,4 GHz";
+
+/** Estado del panel del router en F7 · Conexiones. */
+function pintarConexionRouter(v: RedView) {
+  const on = !!v.panel_conectado;
+  $("rt-state").textContent = on ? `Conectado${v.panel ? ` · ${v.panel.modelo}` : ""}` : "Sin conectar";
+  $("rt-state").className = "state" + (on ? " on" : "");
+  $("rt-form").hidden = on;
+  $("rt-off").hidden = !on;
+}
+
 function pintarRouter(v: RedView) {
   const m15 = ultimas(v, 15), m60 = ultimas(v, 60);
   const rt = mediana(m15.flatMap(m => m.router_ms ?? [])), it = mediana(m15.flatMap(m => m.inet_ms ?? []));
@@ -269,7 +288,8 @@ function pintarRouter(v: RedView) {
   ev.textContent = est;
   ev.classList.toggle("alerta", alerta);
   const enc = r?.encendido_s ? `${Math.floor(r.encendido_s / 86400)} d ${Math.floor(r.encendido_s % 86400 / 3600)} h encendido` : "";
-  $("red-router-d").textContent = [r?.fabricante, r?.modelo ?? r?.nombre, enc].filter(Boolean).join(" · ") || (v.local ? `por ${v.local.alias}` : "");
+  const pn = v.panel;
+  $("red-router-d").textContent = pn ? `${pn.modelo} · firmware ${pn.firmware}` : [r?.fabricante, r?.modelo ?? r?.nombre, enc].filter(Boolean).join(" · ") || (v.local ? `por ${v.local.alias}` : "");
   const fila = (k: string, val: string, cls = "") => `<div class="row"><span class="muted">${k}</span><span${cls ? ` class="${cls}"` : ""}>${val}</span></div>`;
   $("red-router").innerHTML = [
     fila("Puerta de enlace", esc(v.local?.puerta ?? "—")),
@@ -279,8 +299,12 @@ function pintarRouter(v: RedView) {
     fila("DNS", dns === null ? "—" : `${fmt(dns)} ms`),
     r?.ip_publica ? fila("IP pública", esc(r.ip_publica)) : "",
     r?.bajada_max ? fila("Línea", `${fmt(r.bajada_max / 1e6)} ↓ · ${fmt((r.subida_max ?? 0) / 1e6)} ↑ Mb/s`) : "",
+    ...(pn?.radios ?? []).map(x => fila(`Wi-Fi ${banda(x.banda)}`, x.encendida ? `canal ${x.canal}${x.auto ? " auto" : ""} · ${x.ancho.replace("MHz", " MHz")} · ${x.potencia.replace("%", " %")}` : "apagado", x.encendida ? "" : "alerta")),
+    pn ? fila("Aparatos por Wi-Fi", String(pn.clientes_wifi)) : "",
   ].join("");
-  $("red-router-foot").textContent = r ? `UPnP · LEÍDO ${hhmm(r.leido)}` : TAURI ? "EL ROUTER NO DA DATOS POR UPnP" : "MODO DEMO";
+  $("red-router-foot").textContent = pn ? `PANEL · LEÍDO ${hhmm(pn.ts)}` : r ? `UPnP · LEÍDO ${hhmm(r.leido)}` : v.panel_conectado ? "PANEL CONECTADO · SIN REVISAR" : TAURI ? "CONECTA SU PANEL EN F7" : "MODO DEMO";
+  $("red-revisar").hidden = !v.panel_conectado;
+  pintarConexionRouter(v);
 }
 
 /* ---------- conexión ---------- */
@@ -363,7 +387,7 @@ const ACCIONES: Record<string, [string, boolean]> = {
 };
 
 type Guia = "senal" | "canal" | "qos" | "reiniciar" | "bloquear";
-type Item = { sev: "alta" | "media" | "info" | "ok"; texto: string; acciones: string[]; guia?: Guia; editar?: boolean; extra?: boolean };
+type Item = { sev: "alta" | "media" | "info" | "ok"; texto: string; acciones: string[]; guia?: Guia; editar?: boolean; extra?: boolean; router?: string };
 
 let canalLibre = "";
 export function diagnosticar(v: RedView): Item[] {
@@ -401,6 +425,8 @@ export function diagnosticar(v: RedView): Item[] {
   if (w && w.senal >= 60 && w.rx_mbps > 0 && w.rx_mbps < 30) out.push({ sev: "media", texto: `Enlace lento (${fmt(w.rx_mbps)} Mb/s) con buena señal: puede ser el ahorro de energía del adaptador.`, acciones: ["ahorro"] });
   const nuevos = v.dispositivos.filter(d => esNuevo(d) && d.ip !== v.local?.puerta);
   if (nuevos.length) out.push({ sev: "info", texto: `${nuevos.length === 1 ? "Un dispositivo nuevo" : `${nuevos.length} dispositivos nuevos`} en las últimas 24 h: ${nuevos.slice(0, 3).map(d => nombreDe(d)).join(", ")}${nuevos.length > 3 ? "…" : ""}.`, acciones: [], editar: true, guia: "bloquear" });
+  for (const p of v.panel?.propuestas ?? []) out.push({ sev: p.sev, texto: `Router: ${p.texto}`, acciones: [], router: p.id });
+  if (v.panel_conectado && !v.panel) out.push({ sev: "info", texto: "El panel del router está conectado pero sin revisar.", acciones: [] });
   if (!out.some(i => i.sev === "alta" || i.sev === "media") && v.local) {
     out.unshift({ sev: "ok", texto: `Todo en orden${rt !== null ? `: router ${fmt(rt, rt < 10 ? 1 : 0)} ms` : ""}${it !== null ? `, internet ${fmt(it)} ms` : ""}${perd ? `, ${fmt(perd, 1)} % de pérdida` : ", sin pérdida"}.`, acciones: [] });
   }
@@ -444,11 +470,13 @@ function pintarDiagnostico(v: RedView) {
   const SEV = { alta: "ALTA", media: "MEDIA", info: "INFO", ok: "OK" };
   $("red-diag").innerHTML = items.map((it, i) => `<li${it.extra ? ` class="extra"` : ""}><span class="sev ${it.sev}">${SEV[it.sev]}</span><span class="${it.sev === "ok" ? "ok" : ""}">${esc(it.texto)}</span><span class="acc">${[
     ...it.acciones.map(a => `<button class="btn" type="button" data-arr="${a}" title="${ACCIONES[a][1] ? "Pide permiso de administrador a Windows" : "Sin permisos"}">${esc(ACCIONES[a][0])}${ACCIONES[a][1] ? " · admin" : ""}</button>`),
+    it.router ? `<button class="btn" type="button" data-router="${esc(it.router)}" title="Lo cambia en el router; si internet no vuelve en 90 s, lo deja como estaba">Arreglar en el router</button>` : "",
     it.editar ? `<button class="btn" type="button" data-nombrar="1">Nombrar</button>` : "",
     it.guia ? `<button class="btn" type="button" data-guia="${it.guia}" data-i="${i}">Cómo</button>` : "",
   ].join("")}</span></li>`).join("");
   const ult = v.arreglos[0];
-  $("red-arr-foot").textContent = ult ? `ÚLTIMO ARREGLO ${hhmm(ult.ts)} · ${(ACCIONES[ult.accion]?.[0] ?? ult.accion).toUpperCase()} · ${ult.ok ? "HECHO" : "FALLÓ"}` : "";
+  const nombreArr = (a: string) => a.startsWith("router:") ? "en el router" : ACCIONES[a]?.[0] ?? a;
+  $("red-arr-foot").textContent = ult ? `ÚLTIMO ARREGLO ${hhmm(ult.ts)} · ${nombreArr(ult.accion).toUpperCase()} · ${ult.ok ? "HECHO" : "FALLÓ"}` : "";
 }
 
 function mostrarGuia(g: Guia) {
@@ -479,6 +507,40 @@ async function arreglar(btn: HTMLButtonElement, accion: string) {
     const comp = a.antes !== null && a.despues !== null ? ` Internet: antes ${fmt(a.antes)} ms, ahora ${fmt(a.despues)} ms.` : "";
     msg(a.ok ? `Hecho: ${nombre.toLowerCase()}.${comp}${accion === "winsock" ? " Reinicia el PC para que surta efecto." : ""}` : `${nombre}: ${a.detalle ?? "falló"}`, !a.ok);
   } catch (e) { msg(String(e), true); }
+  await cargarRed();
+}
+
+let confirmandoRouter: { id: string; hasta: number } | null = null;
+async function arreglarRouter(btn: HTMLButtonElement, id: string) {
+  if (!confirmandoRouter || confirmandoRouter.id !== id || Date.now() > confirmandoRouter.hasta) {
+    confirmandoRouter = { id, hasta: Date.now() + 4000 };
+    const antes = btn.textContent;
+    btn.textContent = "¿Seguro? El Wi-Fi se corta unos segundos";
+    setTimeout(() => { if (btn.isConnected && confirmandoRouter?.id === id) { btn.textContent = antes; confirmandoRouter = null; } }, 4000);
+    return;
+  }
+  confirmandoRouter = null;
+  if (!TAURI) { msg("En el modo demo no se arregla nada."); return; }
+  document.querySelectorAll<HTMLButtonElement>("#red-diag button").forEach(b => b.disabled = true);
+  msg("Cambiando el router… El Wi-Fi puede cortarse; LIFE espera hasta 90 s a que vuelva internet.");
+  try {
+    const a = await invoke<Arreglo>("router_arreglar", { id });
+    const comp = a.antes !== null && a.despues !== null ? ` Internet: antes ${fmt(a.antes)} ms, ahora ${fmt(a.despues)} ms.` : "";
+    msg(a.ok ? `Hecho en el router.${comp}` : a.detalle ?? "No se pudo.", !a.ok);
+  } catch (e) { msg(String(e), true); }
+  await cargarRed();
+}
+
+async function revisarRouter() {
+  if (!TAURI) { msg("En el modo demo no se revisa el router."); return; }
+  const b = $<HTMLButtonElement>("red-revisar");
+  b.disabled = true;
+  b.textContent = "Revisando…";
+  try {
+    const p = await invoke<Panel>("router_revisar");
+    msg(p.propuestas.length ? `Router revisado: ${p.propuestas.length} cosa${p.propuestas.length === 1 ? "" : "s"} que se pueden arreglar, en Diagnóstico.` : "Router revisado: su Wi-Fi ya está bien configurado.");
+  } catch (e) { msg(String(e), true); }
+  finally { b.disabled = false; b.textContent = "Revisar router"; }
   await cargarRed();
 }
 
@@ -588,6 +650,7 @@ export function iniciarRed(alHecho?: () => void) {
     const b = (e.target as HTMLElement).closest("button");
     if (!b) return;
     if (b.dataset.arr) arreglar(b as HTMLButtonElement, b.dataset.arr);
+    else if (b.dataset.router) arreglarRouter(b as HTMLButtonElement, b.dataset.router);
     else if (b.dataset.guia) mostrarGuia(b.dataset.guia as Guia);
     else if (b.dataset.nombrar && estado) { editando = true; pintarDispositivos(estado); $("red-devs").scrollIntoView({ behavior: "smooth", block: "start" }); }
   });
@@ -597,6 +660,27 @@ export function iniciarRed(alHecho?: () => void) {
     if (id === "red-guia-panel") abrir("router");
   });
   $("red-panel").addEventListener("click", () => abrir("router"));
+  $("red-revisar").addEventListener("click", revisarRouter);
+  const rtMsg = (t: string, err = false) => { const m = $("rt-msg"); m.textContent = t; m.className = "msg" + (t ? (err ? " err" : " ok") : ""); };
+  $("rt-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    if (!TAURI) { rtMsg("En el modo demo no se conecta nada."); return; }
+    const u = $<HTMLInputElement>("rt-user"), c = $<HTMLInputElement>("rt-pass"), btn = $<HTMLButtonElement>("rt-connect");
+    btn.disabled = true;
+    rtMsg("Entrando en el panel…");
+    try {
+      const p = await invoke<Panel>("router_conectar", { usuario: u.value, clave: c.value });
+      c.value = "";
+      rtMsg(`Conectado: ${p.modelo}, firmware ${p.firmware}.`);
+      await cargarRed();
+    } catch (err) { rtMsg(String(err), true); }
+    finally { btn.disabled = false; }
+  });
+  $("rt-off").addEventListener("click", async () => {
+    if (!TAURI) return;
+    try { await invoke("router_olvidar"); rtMsg("Usuario y contraseña del panel borrados."); await cargarRed(); }
+    catch (err) { rtMsg(String(err), true); }
+  });
   $("red-ubic").addEventListener("click", () => abrir("ubicacion"));
   $("red-vel").addEventListener("click", async () => {
     if (velMidiendo) return;
@@ -711,5 +795,16 @@ function demo(): RedView {
     arreglos: [],
     barrido: iso(4 * 60000),
     barriendo: false,
+    panel_conectado: true,
+    panel: {
+      ts: iso(10 * 60000), modelo: "H3600 V9", firmware: "V9.0.0P12", clientes_wifi: 7, band_steering: false,
+      radios: [
+        { inst: "DEV.WIFI.RD1", banda: "2.4GHz", encendida: true, auto: true, canal: 1, ancho: "40MHz", potencia: "100%" },
+        { inst: "DEV.WIFI.RD2", banda: "5GHz", encendida: true, auto: true, canal: 36, ancho: "80MHz", potencia: "100%" },
+      ],
+      redes: [["CASA", "2.4GHz"], ["CASA-5G", "5GHz"]],
+      vecinas: [{ ssid: "VECINO", canal: 100, senal: -81 }],
+      propuestas: [{ id: "ancho-DEV.WIFI.RD1", sev: "media", texto: "El ancho de canal de 2,4 GHz es 40 MHz; lo recomendable es 20 MHz." }],
+    },
   };
 }

@@ -229,6 +229,7 @@ function select(tab: HTMLButtonElement, silencio = false) {
   }
   if (vista === "v-codigo") cargarTokens();
   if (vista === "v-red") cargarRed(true);
+  if (vista === "v-conexiones") cargarRed();
   tabs.forEach(t => {
     const on = t === tab;
     t.setAttribute("aria-selected", String(on));

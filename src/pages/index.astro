@@ -296,7 +296,7 @@ const tabs = [
               <div class="cell-h"><h3>Router</h3><span class="jp">ルーター</span></div>
               <div class="kpi"><div class="v" id="red-router-v">—</div><div class="d muted" id="red-router-d"></div></div>
               <div class="rows red-kv" id="red-router"></div>
-              <div class="foot"><span id="red-router-foot"></span><button class="btn" type="button" id="red-panel">Abrir el panel</button></div>
+              <div class="foot"><span id="red-router-foot"></span><span><button class="btn" type="button" id="red-revisar" hidden>Revisar router</button> <button class="btn" type="button" id="red-panel">Abrir el panel</button></span></div>
             </div>
             <div class="cell c-4">
               <div class="cell-h"><h3>Tu conexión</h3><span class="jp">無線</span></div>
@@ -368,6 +368,22 @@ const tabs = [
                 <div class="actions">
                   <button class="btn" type="button" id="gm-sync" hidden>Sincronizar</button>
                   <button class="btn danger" type="button" id="gm-off" hidden>Desconectar</button>
+                </div>
+              </div>
+              <div class="conn">
+                <div><h4>Router</h4><div class="state" id="rt-state">Sin conectar</div></div>
+                <div>
+                  <p>Usuario y contraseña del panel del router (la cuenta de la pegatina o la que te dio Digi). Se guardan en el Administrador de credenciales de Windows.
+                    LIFE solo entra cuando pulsas «Revisar router» o «Arreglar en el router» (F6), y sale al acabar. Cambia solo el canal automático, el ancho de canal, la potencia y el encendido de cada banda, un cambio cada vez; si internet no vuelve en 90 s, lo deja como estaba.</p>
+                  <form class="field" id="rt-form" autocomplete="off">
+                    <input id="rt-user" type="text" placeholder="usuario · user" aria-label="Usuario del panel del router" spellcheck="false" />
+                    <input id="rt-pass" type="password" placeholder="contraseña del panel" aria-label="Contraseña del panel del router" spellcheck="false" />
+                    <button class="btn solid" type="submit" id="rt-connect">Conectar</button>
+                  </form>
+                  <div class="msg" id="rt-msg" role="status"></div>
+                </div>
+                <div class="actions">
+                  <button class="btn danger" type="button" id="rt-off" hidden>Desconectar</button>
                 </div>
               </div>
               <div class="conn">
