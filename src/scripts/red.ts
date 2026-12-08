@@ -101,8 +101,11 @@ export function tipoAuto(d: Dispositivo, puerta: string | undefined): { tipo: st
 }
 
 const tipoDe = (d: Dispositivo, puerta?: string) => d.tipo_manual ?? tipoAuto(d, puerta).tipo;
+/** El nombre que LIFE capta solo (sin el que pones a mano); vacío si no sabe ninguno. */
+const nombreAuto = (d: Dispositivo, puerta?: string) =>
+  d.nombre ?? (d.ip === puerta ? "Router" : d.fabricante ?? "");
 const nombreDe = (d: Dispositivo, puerta?: string) =>
-  d.nombre_manual ?? d.nombre ?? (d.ip === puerta ? "Router" : d.fabricante ?? (d.privado ? "MAC privada" : "Sin nombre"));
+  d.nombre_manual ?? (nombreAuto(d, puerta) || (d.privado ? "MAC privada" : "Sin nombre"));
 const esNuevo = (d: Dispositivo) => !d.nombre_manual && !d.tipo_manual && Date.now() - new Date(d.primero).getTime() < 86400000;
 
 /* ---------- estado ---------- */
@@ -527,16 +530,18 @@ function pintarDispositivos(v: RedView) {
   });
   $("red-dev-h").textContent = `Dispositivos · ${lista.length} en casa`;
   const opciones = (sel: string) => TIPOS.map(([k, n]) => `<option value="${k}"${k === sel ? " selected" : ""}>${esc(n)}</option>`).join("");
-  $("red-devs").innerHTML = `<div class="dev cab"><span></span><span>NOMBRE</span><span class="fb">FABRICANTE</span><span>IP</span><span class="vs">VISTO</span><span class="st">ESTADO</span></div>`
+  $("red-devs").innerHTML = (editando
+      ? `<div class="dev ed cab"><span></span><span>NOMBRE</span><span>TIPO</span><span>IP</span><span></span></div>`
+      : `<div class="dev cab"><span></span><span>NOMBRE</span><span class="fb">FABRICANTE</span><span>IP</span><span class="vs">VISTO</span><span class="st">ESTADO</span></div>`)
     + lista.map(d => {
       const t = tipoDe(d, puerta), auto = tipoAuto(d, puerta);
       const viejo = barrido && new Date(d.ultimo).getTime() < barrido - 120000;
       const est = d.ip === puerta ? `<span class="tag">ROUTER</span>` : esNuevo(d) ? `<span class="tag nuevo">NUEVO</span>` : "";
       const sub = d.modelo && d.modelo !== nombreDe(d, puerta) ? `<small>${esc(d.modelo)}</small>` : d.privado ? `<small>MAC privada</small>` : "";
       if (editando) return `<div class="dev ed" data-mac="${esc(d.mac)}"><svg class="ico"><use href="#i-${t}"/></svg>
-        <input type="text" value="${esc(d.nombre_manual ?? "")}" placeholder="${esc(d.nombre ?? d.fabricante ?? "Sin nombre")}" aria-label="Nombre" maxlength="40">
+        <input type="text" value="${esc(d.nombre_manual ?? nombreAuto(d, puerta))}" placeholder="${d.privado ? "MAC privada" : "Sin nombre"}" aria-label="Nombre" maxlength="40">
         <select aria-label="Tipo"><option value="">Auto: ${esc(NOMBRE_TIPO[auto.tipo])}${auto.supuesto ? "?" : ""}</option>${opciones(d.tipo_manual ?? "")}</select>
-        <span class="ipc">${esc(d.ip)}</span><span class="vs">${esc(d.mac)}</span><span class="st"><button class="btn olvidar" type="button" data-olvidar="${esc(d.mac)}" title="Lo quita de la lista; si vuelve a conectarse, saldrá como nuevo">Olvidar</button></span></div>`;
+        <span class="ipc" title="${esc(d.mac)}">${esc(d.ip)}</span><span class="st"><button class="btn olvidar" type="button" data-olvidar="${esc(d.mac)}" title="Lo quita de la lista; si vuelve a conectarse, saldrá como nuevo">Olvidar</button></span></div>`;
       return `<div class="dev${viejo ? " viejo" : ""}" data-mac="${esc(d.mac)}" title="${esc(d.mac)}${d.servicios ? " · " + esc(d.servicios) : ""}"><svg class="ico"><use href="#i-${t}"/></svg>
         <span class="nm">${esc(nombreDe(d, puerta))}${sub}</span><span class="fb">${esc(d.fabricante ?? "—")}</span>
         <span class="ipc">${esc(d.ip)}</span><span class="vs">${esc(hace(d.ultimo))}</span><span class="st">${est}</span></div>`;
@@ -551,8 +556,11 @@ function pintarDispositivos(v: RedView) {
 async function guardarDispositivo(fila: HTMLElement) {
   if (!estado || !TAURI) return;
   const mac = fila.dataset.mac!;
-  const nombre = (fila.querySelector("input") as HTMLInputElement).value;
   const tipo = (fila.querySelector("select") as HTMLSelectElement).value;
+  const d0 = estado.dispositivos.find(x => x.mac === mac);
+  // Dejar el nombre captado (o vaciar el campo) no guarda nada a mano: sigue el automático.
+  let nombre = (fila.querySelector("input") as HTMLInputElement).value.trim();
+  if (d0 && nombre === nombreAuto(d0, estado.local?.puerta)) nombre = "";
   try {
     await invoke("red_dispositivo", { mac, nombre: nombre || null, tipo: tipo || null, olvidar: false });
     const d = estado.dispositivos.find(x => x.mac === mac);
@@ -564,7 +572,7 @@ async function guardarDispositivo(fila: HTMLElement) {
 
 /* ---------- eventos ---------- */
 
-export function iniciarRed() {
+export function iniciarRed(alHecho?: () => void) {
   $("red-diag").addEventListener("click", e => {
     const b = (e.target as HTMLElement).closest("button");
     if (!b) return;
@@ -599,7 +607,7 @@ export function iniciarRed() {
     try { pintar(await invoke<RedView>("red_barrer")); }
     catch (e) { msg(String(e), true); b.disabled = false; b.textContent = "Barrer ahora"; }
   });
-  $("red-editar").addEventListener("click", () => { editando = !editando; if (estado) pintarDispositivos(estado); });
+  $("red-editar").addEventListener("click", () => { if (editando) alHecho?.(); editando = !editando; if (estado) pintarDispositivos(estado); });
   $("red-devs").addEventListener("change", e => {
     const fila = (e.target as HTMLElement).closest<HTMLElement>(".dev[data-mac]");
     if (fila && editando) guardarDispositivo(fila);

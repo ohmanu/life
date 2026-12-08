@@ -246,7 +246,7 @@ tabs.forEach((t, i) => {
   });
 });
 
-iniciarRed();
+iniciarRed(() => sonar("hecho", undefined, .6));
 
 /* ---------- privacidad y teclado ---------- */
 const pb = $<HTMLButtonElement>("privacy");
