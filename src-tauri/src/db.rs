@@ -444,6 +444,10 @@ pub fn guardar_vistos(conn: &mut Connection, vistos: &[crate::red::Visto], ahora
     let tx = conn.transaction()?;
     let mut nuevas = Vec::new();
     for v in vistos {
+        // La fila que juntaba todo lo de detrás de un repetidor (sin nada puesto a mano) sobra.
+        if let Some((m, _)) = v.mac.split_once('@') {
+            tx.execute("DELETE FROM red_dispositivos WHERE mac = ?1 AND nombre_manual IS NULL AND tipo_manual IS NULL", [m])?;
+        }
         let existe: bool = tx.query_row("SELECT 1 FROM red_dispositivos WHERE mac = ?1", [&v.mac], |_| Ok(true)).optional()?.unwrap_or(false);
         if !existe {
             nuevas.push(v.mac.clone());

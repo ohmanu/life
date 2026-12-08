@@ -895,8 +895,15 @@ pub async fn barrer(local: &Local, oui: &HashMap<String, String>) -> (Vec<Visto>
         }
     }
 
+    // Un repetidor Wi-Fi contesta con su propia MAC por todo lo que cuelga de él: si una MAC sale
+    // en varias IP, cada una es un aparato distinto y se guarda como «mac@ip», sin fabricante.
+    let mut veces: HashMap<String, usize> = HashMap::new();
+    for (_, m) in &tabla {
+        *veces.entry(m.clone()).or_default() += 1;
+    }
     let mut vistos = Vec::new();
     for (ip, m) in tabla {
+        let compartida = veces.get(&m).is_some_and(|&n| n > 1);
         let a = anuncios.get(&ip);
         let d = descs.get(&ip).map(|x| &x.1);
         let txt = |k: &str| a.and_then(|a| a.txt.get(k).cloned());
@@ -909,16 +916,16 @@ pub async fn barrer(local: &Local, oui: &HashMap<String, String>) -> (Vec<Visto>
         let fab = d
             .and_then(|d| d.fabricante.clone())
             .or_else(|| txt("usb_mfg").or_else(|| txt("mfg")).or_else(|| txt("manufacturer")))
-            .or_else(|| fabricante(oui, &m));
+            .or_else(|| if compartida { None } else { fabricante(oui, &m) });
         vistos.push(Visto {
-            privado: es_privada(&m),
+            privado: !compartida && es_privada(&m),
             ip: ip.to_string(),
             nombre,
             fabricante: fab,
             servicios: a.map(|a| a.servicios.join(" ")).unwrap_or_default(),
             modelo,
             tipo_upnp: d.and_then(|d| d.tipo.clone()),
-            mac: m,
+            mac: if compartida { format!("{m}@{ip}") } else { m },
         });
     }
     (vistos, router)

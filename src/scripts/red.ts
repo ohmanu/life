@@ -599,7 +599,7 @@ function pintarDispositivos(v: RedView) {
       const t = tipoDe(d, puerta), auto = tipoAuto(d, puerta);
       const viejo = barrido && new Date(d.ultimo).getTime() < barrido - 120000;
       const est = d.ip === puerta ? `<span class="tag">ROUTER</span>` : esNuevo(d) ? `<span class="tag nuevo">NUEVO</span>` : "";
-      const sub = d.modelo && d.modelo !== nombreDe(d, puerta) ? `<small>${esc(d.modelo)}</small>` : d.privado ? `<small>MAC privada</small>` : "";
+      const sub = d.modelo && d.modelo !== nombreDe(d, puerta) ? `<small>${esc(d.modelo)}</small>` : d.privado ? `<small>MAC privada</small>` : d.mac.includes("@") ? `<small>Por el repetidor</small>` : "";
       if (editando) return `<div class="dev ed" data-mac="${esc(d.mac)}"><svg class="ico"><use href="#i-${t}"/></svg>
         <input type="text" value="${esc(d.nombre_manual ?? nombreAuto(d, puerta))}" placeholder="${d.privado ? "MAC privada" : "Sin nombre"}" aria-label="Nombre" maxlength="40">
         <select aria-label="Tipo"><option value="">Auto: ${esc(NOMBRE_TIPO[auto.tipo])}${auto.supuesto ? "?" : ""}</option>${opciones(d.tipo_manual ?? "")}</select>

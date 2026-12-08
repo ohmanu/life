@@ -520,7 +520,10 @@ async fn red_barrido(app: &AppHandle) -> Result<(), String> {
         log::info!("red: barrido con {} dispositivos ({} nuevos)", vistos.len(), nuevas.len());
         if !primero {
             use tauri_plugin_notification::NotificationExt;
-            for m in &nuevas {
+            if nuevas.len() > 3 {
+                let _ = app.notification().builder().title("Dispositivos nuevos en la red").body(format!("{} aparatos nuevos · míralos en F6", nuevas.len())).show();
+            }
+            for m in nuevas.iter().filter(|_| nuevas.len() <= 3) {
                 if let Some(v) = vistos.iter().find(|v| &v.mac == m) {
                     let quien = v.nombre.clone().or_else(|| v.fabricante.clone()).unwrap_or_else(|| if v.privado { "MAC privada".into() } else { "sin nombre".into() });
                     let _ = app.notification().builder().title("Dispositivo nuevo en la red").body(format!("{quien} · {}", v.ip)).show();
