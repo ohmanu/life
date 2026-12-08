@@ -105,6 +105,36 @@ ol.fases b { display: block; }
 .q b { display: block; margin-bottom: 4px; }
 .folio { margin: 56px 0 40px; padding-top: 10px; border-top: 1px solid var(--rule); font: 12px var(--f-data); color: var(--grey); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
+/* esquema e iconos */
+.esq { position: relative; height: 420px; }
+.esq svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.esq .ico, .tile .ico, .devs .ico { color: var(--hud); filter: drop-shadow(0 0 3px rgba(56,242,196,.6)); }
+.esq .nuevo .ico, .esq .nuevo .lb { color: var(--hud-alert); fill: var(--hud-alert); filter: drop-shadow(0 0 3px rgba(255,90,74,.7)); }
+.esq .tu .ico { color: var(--hud-hi); }
+.esq .lb { fill: var(--hud-2); font: 10.5px var(--f-data); }
+.esq .ip { fill: var(--hud-dim); font: 9.5px var(--f-data); }
+.esq .hub { fill: var(--hud); font: 600 10.5px var(--f-data); letter-spacing: .1em; }
+.esq .ln { fill: none; stroke: var(--hud); }
+.esq .wifi { stroke-dasharray: 5 4; }
+.esq .w24 { stroke-dasharray: 1.5 3.5; }
+.leyenda { display: flex; gap: 18px; flex-wrap: wrap; font-size: 11.5px; color: var(--hud-2); margin-top: 6px; }
+.leyenda svg { width: 34px; height: 8px; vertical-align: middle; margin-right: 6px; }
+.devs .ico { width: 16px; height: 16px; vertical-align: -3px; margin-right: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 10px; }
+.tile { background: var(--hud-bg); color: var(--hud-2); font-family: var(--f-data); padding: 14px; position: relative; display: grid; grid-template-columns: 48px 1fr; gap: 4px 14px; align-items: start; }
+.tile::before, .tile::after { content: ""; position: absolute; width: 8px; height: 8px; border: 1px solid var(--hud); }
+.tile::before { top: 0; left: 0; border-right: 0; border-bottom: 0; } .tile::after { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+.tile .ico { width: 48px; height: 48px; grid-row: span 2; }
+.tile b { color: var(--hud); font-weight: 600; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; text-shadow: var(--glow); }
+.tile span { font-size: 12px; color: var(--hud-dim); line-height: 1.45; }
+.tile span em { font-style: normal; color: var(--hud-2); }
+.grupo { font: 600 13px var(--f-data); color: var(--ink-2); margin: 22px 0 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  .esq .wifi, .esq .w24 { animation: fluye 1.6s linear infinite; }
+  .esq .nuevo { animation: parpadeo 1.4s steps(2) infinite; }
+  @keyframes fluye { to { stroke-dashoffset: -18; } }
+  @keyframes parpadeo { 50% { opacity: .35; } }
+}
 @media (max-width: 900px) { .c4, .c5, .c7, .c8 { grid-column: span 12; } .cols { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) {
   table { font-size: 13px; }
@@ -122,6 +152,7 @@ ol.fases b { display: block; }
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-internet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.5 3.5 3.5 14.5 0 18M12 3c-3.5 3.5-3.5 14.5 0 18"/></symbol><symbol id="i-router" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="12" width="18" height="7"/><path d="M7 12V4M17 12V4M7 15.5h1M10.5 15.5h1M15 15.5h3"/></symbol><symbol id="i-pc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="4" width="18" height="12"/><path d="M12 16v4M8 20h8M6 7h4"/></symbol><symbol id="i-portatil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="5" y="5" width="14" height="10"/><path d="M2 19h20l-2-4H4z"/></symbol><symbol id="i-movil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="7" y="2" width="10" height="20" rx="1.5"/><path d="M11 18.5h2"/></symbol><symbol id="i-tablet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M11 18h2"/></symbol><symbol id="i-reloj" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="7" y="6" width="10" height="12" rx="2"/><path d="M9 6l1-4h4l1 4M9 18l1 4h4l1-4M12 9.5V12h2"/></symbol><symbol id="i-impresora" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M7 8V3h10v5"/><rect x="3" y="8" width="18" height="8"/><rect x="7" y="13" width="10" height="8"/><path d="M17 11h1M9.5 16h5M9.5 18.5h5"/></symbol><symbol id="i-tv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="2" y="6" width="20" height="13"/><path d="M8 2l4 4 4-4M7 22h10"/></symbol><symbol id="i-consola" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M6 8h12a4 4 0 0 1 4 4v3a3 3 0 0 1-5.4 1.8L15 15H9l-1.6 1.8A3 3 0 0 1 2 15v-3a4 4 0 0 1 4-4z"/><path d="M7 10.5v3.5M5.25 12.25h3.5M15.5 11.5h1M17.5 13.5h1"/></symbol><symbol id="i-altavoz" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="6" y="2" width="12" height="20" rx="2"/><circle cx="12" cy="14" r="4"/><circle cx="12" cy="6.5" r="1"/></symbol><symbol id="i-camara" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M3 6h14v8H3zM17 8.5l4-2.5v8l-4-2.5M8 14v4M5 18h6"/><circle cx="8" cy="10" r="1.6"/></symbol><symbol id="i-horno" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="3" width="18" height="18"/><path d="M3 8h18M6 5.5h1M9 5.5h1M16 5.5h2"/><rect x="7" y="11" width="10" height="7"/></symbol><symbol id="i-nevera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="6" y="2" width="12" height="20"/><path d="M6 9h12M9 4.5v2.5M9 12v4"/></symbol><symbol id="i-lavadora" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="4" y="2" width="16" height="20"/><path d="M4 7h16M7 4.5h1M10 4.5h1"/><circle cx="12" cy="14" r="4.5"/><path d="M9.5 15c1.5-1.2 3.5 1.2 5 0"/></symbol><symbol id="i-cafetera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M6 3h12v5H6zM8 8v3M16 8v3M6 21h12M8 21l1-8h6l1 8M15 15h2.5a1.5 1.5 0 0 1 0 3H15.5"/></symbol><symbol id="i-aspirador" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="2.5"/><path d="M6 15.5h12"/></symbol><symbol id="i-bombilla" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol><symbol id="i-enchufe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="5"/><path d="M10 12h.5M13.5 12h.5"/></symbol><symbol id="i-desconocido" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="4" y="4" width="16" height="16" stroke-dasharray="3 2"/><path d="M10 9.5a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6 1V14M12 16.5v.5"/></symbol></defs></svg>
 <div class="wrap">
   <header class="top">
     <div class="kicker">LIFE · propuesta de pestaña nueva · 08.12.2026</div>
@@ -173,7 +204,17 @@ ol.fases b { display: block; }
         <div class="foot"><span>— router  ┄ internet</span><span>CADA MINUTO</span></div>
       </div>
       <div class="cell c12">
-        <div class="ch"><h3>Dispositivos · 9 en casa</h3><span class="jp">機器</span></div>
+        <div class="ch"><h3>Esquema de red · 16 dispositivos</h3><span class="jp">配線図</span></div>
+        <div class="esq" id="esq-box"><svg id="esq" role="img" aria-label="Esquema de la red de casa: internet, router y dispositivos por cable, 5 GHz y 2,4 GHz"></svg></div>
+        <div class="leyenda">
+          <span><svg viewBox="0 0 34 8"><path d="M0 4h34" stroke="#38f2c4" stroke-width="1.5"/></svg>cable</span>
+          <span><svg viewBox="0 0 34 8"><path d="M0 4h34" stroke="#38f2c4" stroke-width="1.5" stroke-dasharray="5 4"/></svg>Wi-Fi 5 GHz</span>
+          <span><svg viewBox="0 0 34 8"><path d="M0 4h34" stroke="#38f2c4" stroke-width="1.5" stroke-dasharray="1.5 3.5"/></svg>Wi-Fi 2,4 GHz</span>
+          <span>más tenue = peor señal</span><span class="alert">rojo = nuevo o sin identificar</span>
+        </div>
+      </div>
+      <div class="cell c12">
+        <div class="ch"><h3>Dispositivos · 16 en casa</h3><span class="jp">機器</span></div>
         <table class="devs"><thead><tr><th>Nombre</th><th class="opt">Fabricante</th><th>IP</th><th class="opt">Visto</th><th class="r">Estado</th></tr></thead><tbody id="devs"></tbody></table>
         <div class="foot"><span>ARP + BARRIDO DE LA RED · NOMBRES POR mDNS, NetBIOS Y UPnP · TÚ PUEDES RENOMBRARLOS</span><span>CADA 15 MIN</span></div>
       </div>
@@ -182,6 +223,13 @@ ol.fases b { display: block; }
   <div class="sample">Maqueta con datos de ejemplo, salvo la señal, la banda, el canal y el enlace del Wi-Fi, que son los de tu PC hoy.</div>
 </div>
 
+<section class="band"><div class="band-top"><h2>Un icono por tipo de dispositivo</h2><span class="jp">図像</span></div>
+<div class="wrap band-body">
+  <p>Trazo de 1,5 px en una cuadrícula de 24, esquinas rectas y el brillo de fósforo de la app, como los rótulos de las celdas. Lo nuevo o sin identificar va en coral y parpadea; tu PC, en el verde más claro. Cada icono dice también cómo reconoce LIFE ese tipo de aparato.</p>
+  <div id="tiles"></div>
+  <p class="note">El tipo que elijas a mano manda, como con las categorías de Dinero: se guarda por MAC, y para los móviles con MAC aleatoria, por su nombre.</p>
+</div></section>
+
 <section class="band"><div class="band-top"><h2>De dónde sale cada dato</h2><span class="jp">情報源</span></div>
 <div class="wrap band-body">
   <p>Todo se lee desde tu PC, sin servidor y sin enviar nada fuera. Lo único que sale de casa son los pings a un servidor público y la prueba de velocidad, que lanzas tú.</p>
@@ -189,6 +237,7 @@ ol.fases b { display: block; }
     <tr><td>Tu Wi-Fi</td><td>API Wi-Fi de Windows (lo mismo que <span class="m">netsh wlan</span>): red, banda, canal, señal, enlace</td><td>No</td><td>Windows 11 pide activar el permiso de ubicación para ver nombres de red</td></tr>
     <tr><td>Redes cercanas</td><td>Lista de puntos de acceso de esa misma API: canal, banda y señal de cada uno</td><td>No</td><td>Mismo permiso de ubicación</td></tr>
     <tr><td>Dispositivos</td><td>Tabla ARP + un ping a cada dirección de la red local; nombres por mDNS, NetBIOS y UPnP; fabricante por el prefijo de la MAC (tabla del IEEE empaquetada)</td><td>No</td><td>Móviles con MAC aleatoria salen como «privado»; los nombras tú una vez</td></tr>
+    <tr><td>Tipo de aparato</td><td>Fabricante de la MAC + lo que anuncia por mDNS (<span class="m">_ipp</span>, <span class="m">_googlecast</span>, <span class="m">_airplay</span>, <span class="m">_hap</span>…), UPnP y WS-Discovery + su nombre</td><td>No</td><td>Algunos aparatos no anuncian nada: salen como desconocidos hasta que los eliges</td></tr>
     <tr><td>Calidad</td><td>Ping al router, al DNS y a un servidor público cada minuto: latencia, variación y pérdida; tiempo de resolver un nombre</td><td>No</td><td>—</td></tr>
     <tr><td>Velocidad</td><td>Prueba bajo demanda contra los servidores públicos de Cloudflare, midiendo también la latencia con la línea cargada</td><td>No</td><td>Gasta unos 100–300 MB por prueba; nunca automática</td></tr>
     <tr><td>Router</td><td>UPnP IGD, si el router lo tiene activo: conexión WAN, tiempo encendido, bytes y IP pública. Sin UPnP, solo lo que se ve desde fuera (ping, puerta de enlace)</td><td>No</td><td>Leer el panel web del router exige su contraseña y depende del modelo</td></tr>
@@ -252,13 +301,34 @@ ol.fases b { display: block; }
   document.getElementById("diag").innerHTML = diag.map(([s, c, t, b, g]) =>
     `<li><span class="sev ${c}">${esc(s)}</span><span>${esc(t)}</span><span class="fix${g ? " guia" : ""}">${esc(b)}</span></li>`).join("");
 
+  /* nombre, tipo, fabricante, IP, visto, estado, enlace (cable | 5 | 24), señal 0-1 */
   const devs = [
-    ["Este PC", "Intel", ".139", "ahora", "TÚ"], ["Router", "—", ".1", "ahora", ""], ["Móvil", "privado", ".142", "ahora", ""],
-    ["Televisor", "LG", ".120", "hace 2 h", ""], ["Altavoz", "Google", ".131", "ahora", ""], ["Portátil", "Apple", ".150", "ayer", ""],
-    ["Impresora", "HP", ".160", "hace 3 d", ""], ["Bombilla", "Espressif", ".171", "ahora", ""], ["Sin nombre", "privado", ".188", "ahora", "NUEVO"],
+    ["Televisor", "tv", "LG", ".120", "ahora", "", "cable", 1], ["Consola", "consola", "Sony", ".122", "hace 2 h", "", "cable", 1],
+    ["Este PC", "pc", "Intel", ".139", "ahora", "TÚ", "5", .31], ["Móvil", "movil", "privado", ".142", "ahora", "", "5", .8],
+    ["Portátil", "portatil", "Apple", ".150", "ayer", "", "5", .65], ["Tablet", "tablet", "Apple", ".151", "hace 5 h", "", "5", .55],
+    ["Reloj", "reloj", "Apple", ".153", "ahora", "", "5", .7],
+    ["Impresora", "impresora", "HP", ".160", "hace 3 d", "", "24", .45], ["Altavoz", "altavoz", "Google", ".131", "ahora", "", "24", .75],
+    ["Horno", "horno", "Bosch", ".165", "ahora", "", "24", .5], ["Nevera", "nevera", "Samsung", ".166", "ahora", "", "24", .35],
+    ["Lavadora", "lavadora", "Balay", ".167", "hace 1 h", "", "24", .3], ["Cafetera", "cafetera", "Espressif", ".168", "ahora", "", "24", .6],
+    ["Aspirador", "aspirador", "Roborock", ".170", "ahora", "", "24", .55], ["Bombilla", "bombilla", "Espressif", ".171", "ahora", "", "24", .8],
+    ["Sin nombre", "desconocido", "privado", ".188", "ahora", "NUEVO", "24", .5],
   ];
-  document.getElementById("devs").innerHTML = devs.map(([n, f, ip, v, e]) =>
-    `<tr><td>${esc(n)}</td><td class="opt">${esc(f)}</td><td>192.168.1${esc(ip)}</td><td class="opt">${esc(v)}</td><td class="r">${e ? `<span class="tag${e === "NUEVO" ? " alert" : ""}">${esc(e)}</span>` : ""}</td></tr>`).join("");
+  const ico = (t, c = "ico") => `<svg class="${c}"><use href="#i-${t}"/></svg>`;
+  document.getElementById("devs").innerHTML = devs.map(([n, t, f, ip, v, e]) =>
+    `<tr><td>${ico(t)}${esc(n)}</td><td class="opt">${esc(f)}</td><td>192.168.1${esc(ip)}</td><td class="opt">${esc(v)}</td><td class="r">${e ? `<span class="tag${e === "NUEVO" ? " alert" : ""}">${esc(e)}</span>` : ""}</td></tr>`).join("");
+
+  const tipos = [
+    ["Equipos", [["pc", "PC", "nombre NetBIOS, <em>_smb</em> y <em>_device-info</em>"], ["portatil", "Portátil", "lo mismo + fabricante (Apple, Lenovo…)"],
+      ["movil", "Móvil", "MAC aleatoria + nombre (iPhone, Galaxy…)"], ["tablet", "Tablet", "nombre y modelo por <em>_device-info</em>"], ["reloj", "Reloj", "solo si va por Wi-Fi: nombre (Watch)"]]],
+    ["Ocio y oficina", [["tv", "Televisor", "UPnP <em>MediaRenderer</em>, <em>_googlecast</em>, <em>_airplay</em>"], ["consola", "Consola", "fabricante (Sony, Nintendo, Microsoft)"],
+      ["altavoz", "Altavoz", "<em>_googlecast</em> de audio, <em>_raop</em>, Sonos por UPnP"], ["impresora", "Impresora", "<em>_ipp</em> y <em>_printer</em> por mDNS"], ["camara", "Cámara", "WS-Discovery (ONVIF) + fabricante"]]],
+    ["Cocina y casa", [["horno", "Horno", "fabricante (Bosch, Balay, Siemens…) + nombre"], ["nevera", "Nevera", "fabricante (Samsung, LG…) + nombre"],
+      ["lavadora", "Lavadora", "fabricante + nombre; Home Connect, SmartThings"], ["cafetera", "Cafetera", "chip Espressif con nombre de la marca"],
+      ["aspirador", "Aspirador", "fabricante (Roborock, iRobot, Ecovacs)"], ["bombilla", "Bombilla", "Espressif, Tuya, Shelly; <em>_hap</em> (HomeKit)"], ["enchufe", "Enchufe", "lo mismo que la bombilla; lo eliges tú si duda"]]],
+    ["La red", [["internet", "Internet", "la salida del router"], ["router", "Router", "la puerta de enlace"], ["desconocido", "Desconocido", "nada de lo anterior: lo eliges tú"]]],
+  ];
+  document.getElementById("tiles").innerHTML = tipos.map(([g, l]) => `<div class="grupo">${esc(g)}</div><div class="tiles">${l.map(([t, n, c]) =>
+    `<div class="tile">${ico(t)}<b>${esc(n)}</b><span>Lo reconoce por ${c}</span></div>`).join("")}</div>`).join("");
 
   const reglas = [
     ["Señal débil", "Señal por debajo del 40 % (≈ −70 dBm)", "Acercar el router o un repetidor; si 2,4 GHz llega mejor, pasar a esa banda"],
@@ -300,6 +370,62 @@ ol.fases b { display: block; }
         <polyline points="${pts(0)}" fill="none" stroke="${H.hud}" stroke-width="1.5" style="filter:drop-shadow(0 0 3px ${H.hud})"/>`;
     }
   };
+  const svgE = document.getElementById("esq"), boxE = document.getElementById("esq-box");
+  const RAMAS = [["cable", "CABLE", "ln"], ["5", "5 GHz · CANAL 36", "ln wifi"], ["24", "2,4 GHz · CANAL 6", "ln w24"]];
+  let anchoE = 0;
+  const dibujaEsquema = () => {
+    const W = boxE.clientWidth; if (!W || W === anchoE) return; anchoE = W;
+    const CW = W < 520 ? 74 : 88, CH = 94, estrecho = W < 640;
+    const nodo = (x, y, t, n, ip, cls = "") => `<g class="${cls}" transform="translate(${x},${y})">
+      <rect x="-19" y="-19" width="38" height="38" fill="#082019" stroke="#1b5a50"/>
+      <path d="M-19 -11V-19H-11M19 11V19H11" fill="none" stroke="#38f2c4"/>
+      <use href="#i-${t}" class="ico" x="-12" y="-12" width="24" height="24"/>
+      <text class="lb" y="33" text-anchor="middle">${esc(n)}</text>${ip ? `<text class="ip" y="45" text-anchor="middle">${esc(ip)}</text>` : ""}</g>`;
+    let s = "", H;
+    const rx = W / 2, ry = 118;
+    s += `<path class="ln" d="M${rx} 44V${ry - 19}" stroke-width="2"/>`;
+    const grupos = RAMAS.map(([k, n, c]) => [k, n, c, devs.filter(d => d[6] === k)]);
+    const cajas = [];
+    if (!estrecho) {
+      const total = devs.length, libre = W - 24;
+      let x0 = 12;
+      for (const g of grupos) {
+        const bw = Math.max(CW * 1.4, libre * g[3].length / total);
+        cajas.push({ g, x0, bw, y0: 244, cols: Math.max(1, Math.floor(bw / CW)) }); x0 += bw;
+      }
+    } else {
+      let y0 = 244;
+      for (const g of grupos) {
+        const cols = Math.max(1, Math.floor((W - 40) / CW));
+        cajas.push({ g, x0: 32, bw: W - 40, y0, cols }); y0 += Math.ceil(g[3].length / cols) * CH + 60;
+      }
+    }
+    for (const { g: [, n, c, l], x0, bw, y0, cols } of cajas) {
+      const usadas = Math.min(cols, l.length), izq = estrecho ? x0 : x0 + (bw - usadas * CW) / 2;
+      const hx = estrecho ? x0 : izq + usadas * CW / 2, hy = y0 - 34, lomo = izq + 4;
+      const pos = k => [izq + CW / 2 + (k % cols) * CW, y0 + 22 + Math.floor(k / cols) * CH];
+      const filas = Math.ceil(l.length / cols);
+      s += estrecho ? `<path class="${c}" d="M${rx} ${ry + 19}V${ry + 58}H14V${hy - 4}H${hx - 4}" stroke-width="1.5"/>`
+                    : `<path class="${c}" d="M${rx} ${ry + 19}V${ry + 58}H${hx}V${hy - 12}" stroke-width="1.5"/>`;
+      s += `<text class="hub" x="${hx}" y="${hy}" text-anchor="${estrecho ? "start" : "middle"}">${esc(n)} · ${l.length}</text>`;
+      const ultimoBus = pos((filas - 1) * cols)[1] - 36;
+      s += `<path class="${c}" d="M${hx} ${hy + 6}V${hy + 12}H${lomo}V${ultimoBus}" stroke-width="1.2"/>`;
+      l.forEach((d, k) => {
+        const [cx, cy] = pos(k), op = (.25 + .75 * d[7]).toFixed(2);
+        s += `<path class="${c}" d="M${lomo} ${cy - 36}H${cx}V${cy - 19}" stroke-opacity="${op}" stroke-width="1.2"/>`;
+      });
+      l.forEach((d, k) => {
+        const [cx, cy] = pos(k);
+        s += nodo(cx, cy, d[1], d[0], CW < 80 ? d[3] : "192.168.1" + d[3], d[5] === "NUEVO" ? "nuevo" : d[5] === "TÚ" ? "tu" : "");
+        H = Math.max(H || 0, cy + 54);
+      });
+    }
+    s = nodo(rx, 24, "internet", "", "") + nodo(rx, ry, "router", "Router", "192.168.1.1") + s;
+    s = s.replace(`<text class="lb" y="33" text-anchor="middle"></text>`, `<text class="lb" x="28" y="4">Internet · fibra</text>`);
+    boxE.style.height = H + "px";
+    svgE.innerHTML = s;
+  };
+  const roE = new ResizeObserver(dibujaEsquema); roE.observe(boxE);
   const ro = new ResizeObserver(draw); ro.observe(svgC); ro.observe(svgL);
 }
 </script>
