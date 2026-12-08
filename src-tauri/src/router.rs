@@ -52,8 +52,42 @@ fn uri(s: &str) -> String {
     o
 }
 
+/// Entidades XML, también las numéricas (el panel escribe los espacios como `&#32;`).
 fn desescapar_xml(s: &str) -> String {
-    s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+    let mut out = String::with_capacity(s.len());
+    let mut resto = s;
+    while let Some(i) = resto.find('&') {
+        out.push_str(&resto[..i]);
+        let tras = &resto[i..];
+        let Some(fin) = tras.find(';').filter(|&f| f <= 10) else {
+            out.push('&');
+            resto = &tras[1..];
+            continue;
+        };
+        let ent = &tras[1..fin];
+        let c = match ent {
+            "lt" => Some('<'),
+            "gt" => Some('>'),
+            "quot" => Some('"'),
+            "apos" => Some('\x27'),
+            "amp" => Some('&'),
+            _ if ent.starts_with("#x") || ent.starts_with("#X") => u32::from_str_radix(&ent[2..], 16).ok().and_then(char::from_u32),
+            _ if ent.starts_with('#') => ent[1..].parse().ok().and_then(char::from_u32),
+            _ => None,
+        };
+        match c {
+            Some(c) => {
+                out.push(c);
+                resto = &tras[fin + 1..];
+            }
+            None => {
+                out.push('&');
+                resto = &tras[1..];
+            }
+        }
+    }
+    out.push_str(resto);
+    out
 }
 
 /// Instancias de una respuesta `menuData` (todas las `<Instance>`, de cualquier grupo).
@@ -417,6 +451,7 @@ mod tests {
         assert_eq!(i[0]["Channel"], "36");
         assert_eq!(i[1]["ChannelList"], "36,40");
         assert_eq!(error_xml(XML), None);
+        assert_eq!(desescapar_xml("H3600&#32;V9 &amp; &#x41;&lt; &raro;"), "H3600 V9 & A< &raro;");
         assert_eq!(error_xml("<IF_ERRORSTR>SessionTimeout</IF_ERRORSTR>").as_deref(), Some("SessionTimeout"));
     }
 

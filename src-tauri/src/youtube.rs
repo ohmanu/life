@@ -228,7 +228,7 @@ pub async fn canjear(client_id: &str, secret: &str, code: &str, redirect: &str, 
         ])
         .send()
         .await
-        .map_err(|e| format!("Sin conexión con Google: {e}"))?
+        .map_err(|e| format!("Sin conexión con Google: {}", e.without_url()))?
         .json()
         .await
         .map_err(|e| e.to_string())?;
@@ -243,7 +243,7 @@ async fn acceso(client_id: &str, secret: &str, refresh: &str) -> Result<String, 
         .form(&[("client_id", client_id), ("client_secret", secret), ("refresh_token", refresh), ("grant_type", "refresh_token")])
         .send()
         .await
-        .map_err(|e| format!("Sin conexión con Google: {e}"))?
+        .map_err(|e| format!("Sin conexión con Google: {}", e.without_url()))?
         .json()
         .await
         .map_err(|e| e.to_string())?;
@@ -257,7 +257,7 @@ async fn acceso(client_id: &str, secret: &str, refresh: &str) -> Result<String, 
 }
 
 async fn get(c: &reqwest::Client, token: &str, url: &str, q: &[(&str, &str)]) -> Result<Value, String> {
-    let r = c.get(url).query(q).bearer_auth(token).send().await.map_err(|e| format!("Sin conexión con YouTube: {e}"))?;
+    let r = c.get(url).query(q).bearer_auth(token).send().await.map_err(|e| format!("Sin conexión con YouTube: {}", e.without_url()))?;
     let status = r.status();
     let v: Value = r.json().await.unwrap_or(Value::Null);
     if status.is_success() {

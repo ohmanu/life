@@ -1340,7 +1340,7 @@ async fn precio_oro() -> Result<f64, String> {
         .get("https://api.gold-api.com/price/XAU/EUR")
         .send()
         .await
-        .map_err(|e| format!("Sin conexión con el precio del oro: {e}"))?
+        .map_err(|e| format!("Sin conexión con el precio del oro: {}", e.without_url()))?
         .json()
         .await
         .map_err(|e| format!("Precio del oro ilegible: {e}"))?;

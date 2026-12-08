@@ -82,7 +82,7 @@ impl Cliente {
     }
 
     async fn send(&self, req: reqwest::RequestBuilder) -> Result<Value, String> {
-        let r = req.bearer_auth(&self.jwt).send().await.map_err(|e| format!("Sin conexión con Enable Banking: {e}"))?;
+        let r = req.bearer_auth(&self.jwt).send().await.map_err(|e| format!("Sin conexión con Enable Banking: {}", e.without_url()))?;
         let status = r.status();
         let body: Value = r.json().await.unwrap_or(Value::Null);
         if status.is_success() {

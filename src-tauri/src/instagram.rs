@@ -107,7 +107,7 @@ impl Api {
         if !path.starts_with("https://") || !path.contains("access_token=") {
             req = req.query(&[("access_token", self.token.as_str())]);
         }
-        let r = req.send().await.map_err(|e| format!("Sin conexión con Instagram: {e}"))?;
+        let r = req.send().await.map_err(|e| format!("Sin conexión con Instagram: {}", e.without_url()))?;
         let status = r.status();
         let v: Value = r.json().await.unwrap_or(Value::Null);
         if status.is_success() {
