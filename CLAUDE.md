@@ -1,6 +1,6 @@
 # LIFE
 
-Panel de vida personal como app de escritorio para Windows. Propuesta aprobada: `docs/propuesta-v2.html` (artifact: https://claude.ai/artifact/QsGhvbs6cXpHsy9DQwe82h). `docs/propuesta-v0.html` es la variante naranja descartada. Propuesta pendiente de la pestaña Red (router, Wi-Fi, dispositivos, diagnóstico): `docs/propuesta-red.html` (artifact: https://claude.ai/artifact/FdTZkjUm6cnqsN4gmEjk5v).
+Panel de vida personal como app de escritorio para Windows. Propuesta aprobada: `docs/propuesta-v2.html` (artifact: https://claude.ai/artifact/QsGhvbs6cXpHsy9DQwe82h). `docs/propuesta-v0.html` es la variante naranja descartada. Propuesta de la pestaña Red (esquema de dispositivos, router, Wi-Fi, diagnóstico; decidido: arreglos en el PC también con administrador y router solo guiado): `docs/propuesta-red.html` (artifact: https://claude.ai/artifact/FdTZkjUm6cnqsN4gmEjk5v).
 
 ## Reglas fijas
 

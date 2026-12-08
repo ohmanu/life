@@ -157,7 +157,7 @@ ol.fases b { display: block; }
   <header class="top">
     <div class="kicker">LIFE · propuesta de pestaña nueva · 08.12.2026</div>
     <h1>Red: qué frena tu conexión, dicho en una pantalla</h1>
-    <p class="lead">Una pestaña <b>F6 Red</b> (Conexiones pasaría a F7) que muestra el router, tu Wi-Fi, las redes de alrededor y los dispositivos de casa, mide la calidad cada minuto y explica <b>por qué va lento y qué hacer</b>. LIFE arregla lo que está en tu PC. Lo del router, de entrada, lo guía, porque escribir en él rompe la regla de «solo lectura».</p>
+    <p class="lead">Una pestaña <b>F6 Red</b> (Conexiones pasaría a F7) que muestra el router, tu Wi-Fi, las redes de alrededor y los dispositivos de casa, mide la calidad cada minuto y explica <b>por qué va lento y qué hacer</b>. LIFE arregla lo que está en tu PC, también lo que pide administrador, y lo del router lo guía, porque escribir en él rompería la regla de «solo lectura».</p>
     <p class="lead">Al preparar esto he mirado tu Wi-Fi real: <b>31 % de señal en 5 GHz</b> (canal 36) y 144 Mb/s de enlace. Con esa señal, el primer sospechoso de la lentitud no es el operador, sino la distancia o las paredes hasta el router.</p>
   </header>
 </div>
@@ -166,6 +166,16 @@ ol.fases b { display: block; }
   <div class="hud" role="img" aria-label="Maqueta de la pestaña Red con datos de ejemplo">
     <div class="tabs"><span><b>F1</b>Hoy</span><span><b>F2</b>Encargos</span><span><b>F3</b>Dinero</span><span><b>F4</b>Código</span><span><b>F5</b>IG</span><span class="on"><b>F6</b>Red</span><span><b>F7</b>Conexiones</span></div>
     <div class="grid">
+      <div class="cell c12">
+        <div class="ch"><h3>Esquema de red · 16 dispositivos</h3><span class="jp">配線図</span></div>
+        <div class="esq" id="esq-box"><svg id="esq" role="img" aria-label="Esquema de la red de casa: internet, router y dispositivos por cable, 5 GHz y 2,4 GHz"></svg></div>
+        <div class="leyenda">
+          <span><svg viewBox="0 0 34 8"><path d="M0 4h34" stroke="#38f2c4" stroke-width="1.5"/></svg>cable</span>
+          <span><svg viewBox="0 0 34 8"><path d="M0 4h34" stroke="#38f2c4" stroke-width="1.5" stroke-dasharray="5 4"/></svg>Wi-Fi 5 GHz</span>
+          <span><svg viewBox="0 0 34 8"><path d="M0 4h34" stroke="#38f2c4" stroke-width="1.5" stroke-dasharray="1.5 3.5"/></svg>Wi-Fi 2,4 GHz</span>
+          <span>más tenue = peor señal</span><span class="alert">rojo = nuevo o sin identificar</span>
+        </div>
+      </div>
       <div class="cell c4">
         <div class="ch"><h3>Router</h3><span class="jp">ルーター</span></div>
         <div class="big">EN LÍNEA</div>
@@ -202,16 +212,6 @@ ol.fases b { display: block; }
         <div class="ch"><h3>Latencia · 24 h</h3><span class="jp">遅延</span></div>
         <div class="fig"><svg id="lat" aria-label="Latencia al router y a internet en 24 horas"></svg></div>
         <div class="foot"><span>— router  ┄ internet</span><span>CADA MINUTO</span></div>
-      </div>
-      <div class="cell c12">
-        <div class="ch"><h3>Esquema de red · 16 dispositivos</h3><span class="jp">配線図</span></div>
-        <div class="esq" id="esq-box"><svg id="esq" role="img" aria-label="Esquema de la red de casa: internet, router y dispositivos por cable, 5 GHz y 2,4 GHz"></svg></div>
-        <div class="leyenda">
-          <span><svg viewBox="0 0 34 8"><path d="M0 4h34" stroke="#38f2c4" stroke-width="1.5"/></svg>cable</span>
-          <span><svg viewBox="0 0 34 8"><path d="M0 4h34" stroke="#38f2c4" stroke-width="1.5" stroke-dasharray="5 4"/></svg>Wi-Fi 5 GHz</span>
-          <span><svg viewBox="0 0 34 8"><path d="M0 4h34" stroke="#38f2c4" stroke-width="1.5" stroke-dasharray="1.5 3.5"/></svg>Wi-Fi 2,4 GHz</span>
-          <span>más tenue = peor señal</span><span class="alert">rojo = nuevo o sin identificar</span>
-        </div>
       </div>
       <div class="cell c12">
         <div class="ch"><h3>Dispositivos · 16 en casa</h3><span class="jp">機器</span></div>
@@ -254,34 +254,34 @@ ol.fases b { display: block; }
 
 <section class="band"><div class="band-top"><h2>Qué puede arreglar</h2><span class="jp">修復</span></div>
 <div class="wrap band-body">
-  <p>Cada arreglo es un botón con confirmación. LIFE mide antes y después, y guarda lo que hizo y si mejoró.</p>
+  <p><b>Decidido:</b> arreglos en tu PC, también los que piden administrador, y el router solo guiado. Cada arreglo es un botón con confirmación. LIFE mide antes y después, y guarda lo que hizo y si mejoró.</p>
   <div class="cols">
     <div class="card"><h3>En tu PC, sin permisos</h3><div class="who">un clic</div><ul>
       <li>Vaciar la caché DNS</li><li>Renovar la IP (DHCP), para el 169.254 o un conflicto</li><li>Reconectar el Wi-Fi o pasar a la otra banda si el router la anuncia con otro nombre</li><li>Señalar qué programa de este PC está descargando (OneDrive, Windows Update…) para que lo pauses</li></ul></div>
     <div class="card"><h3>En tu PC, con administrador</h3><div class="who">Windows pregunta cada vez</div><ul>
       <li>Reiniciar el adaptador de red</li><li>Cambiar el DNS por uno más rápido (y deshacerlo)</li><li>Quitar el ahorro de energía del adaptador Wi-Fi</li><li>Restablecer la pila de red (Winsock), como último recurso</li></ul></div>
-    <div class="card no"><h3>En el router</h3><div class="who">guiado, salvo que lo autorices</div><ul>
+    <div class="card no"><h3>En el router</h3><div class="who">guiado</div><ul>
       <li>Cambiar de canal o de ancho de canal</li><li>Activar QoS contra la latencia con carga</li><li>Reiniciarlo, bloquear un dispositivo desconocido</li><li>LIFE dice qué tocar y abre el panel del router; no escribe en él</li></ul></div>
   </div>
-  <p class="note">Escribir en el router chocaría con «todas las integraciones son de solo lectura». Además, exigiría guardar su contraseña (en el Administrador de credenciales, como las demás) y automatizar un panel distinto en cada modelo. Por eso la propuesta lo deja guiado.</p>
+  <p class="note">Escribir en el router chocaría con «todas las integraciones son de solo lectura». Además, exigiría guardar su contraseña (en el Administrador de credenciales, como las demás) y automatizar un panel distinto en cada modelo. Por eso lo del router queda guiado.</p>
 </div></section>
 
 <section class="band"><div class="band-top"><h2>Por fases</h2><span class="jp">段階</span></div>
 <div class="wrap band-body">
   <ol class="fases">
+    <li><div><b>Esquema y dispositivos</b>El esquema de red con sus iconos; barrido cada 15 min, nombres y fabricantes, renombrar a mano, aviso de Windows ante un dispositivo nuevo.</div></li>
     <li><div><b>Ver</b>Celdas Tu Wi-Fi, Redes cercanas y Latencia; medición cada minuto guardada en <span class="m">life.db</span> (24 h al minuto, luego por hora).</div></li>
-    <li><div><b>Dispositivos</b>Barrido cada 15 min, nombres y fabricantes, renombrar a mano, aviso de Windows ante un dispositivo nuevo.</div></li>
     <li><div><b>Diagnóstico y arreglos en el PC</b>Las reglas de arriba, la prueba de velocidad y los arreglos sin permisos; los de administrador, uno a uno con la petición de Windows.</div></li>
     <li><div><b>Router</b>Lectura por UPnP si tu router lo permite; si no, la celda Router se queda con lo que se ve desde el PC.</div></li>
   </ol>
 </div></section>
 
-<section class="band"><div class="band-top"><h2>Lo que tienes que decidir</h2><span class="jp">決定</span></div>
+<section class="band"><div class="band-top"><h2>Decidido y pendiente</h2><span class="jp">決定</span></div>
 <div class="wrap band-body q">
-  <div><b>¿Arreglos con administrador?</b>Windows pediría permiso en cada uno. Sin ellos, quedan los cuatro del primer grupo.</div>
-  <div><b>¿El router, solo guiado o con excepción?</b>La propuesta: solo guiado. Una excepción solo para «reiniciar el router» exigiría su contraseña y saber el modelo exacto.</div>
-  <div><b>¿Permiso de ubicación de Windows?</b>Sin él, LIFE no ve los nombres de las redes ni las redes cercanas, solo la señal de la tuya.</div>
-  <div><b>¿Barrido de la red cada 15 minutos?</b>Es un ping corto a cada dirección de casa. Algún antivirus o router lo puede marcar como escaneo.</div>
+  <div><b>Decidido · arreglos en el PC con administrador</b>Sí: los cuatro sin permisos y los cuatro que piden administrador, con la petición de Windows en cada uno.</div>
+  <div><b>Decidido · router solo guiado</b>LIFE dice qué tocar y abre el panel del router; no guarda su contraseña ni escribe en él.</div>
+  <div><b>Pendiente · ¿permiso de ubicación de Windows?</b>Sin él, LIFE no ve los nombres de las redes ni las redes cercanas, solo la señal de la tuya.</div>
+  <div><b>Pendiente · ¿barrido de la red cada 15 minutos?</b>Es un ping corto a cada dirección de casa. Algún antivirus o router lo puede marcar como escaneo.</div>
 </div></section>
 
 <div class="wrap"><div class="folio"><span>LIFE · propuesta Red</span><span>sigue la estética de la v2 aprobada</span></div></div>
