@@ -5,6 +5,7 @@ mod github;
 mod gmail;
 mod instagram;
 mod movimiento;
+mod red;
 mod secrets;
 mod tokens;
 mod youtube;
@@ -406,6 +407,228 @@ async fn tokens_status(app: AppHandle, forzar: bool) -> Result<TokensView, Strin
     let state = app.state::<Db>();
     let conn = state.0.lock().map_err(|e| e.to_string())?;
     Ok(TokensView { filas: tokens::filas(&conn, &desde).map_err(|e| e.to_string())?, leido })
+}
+
+// ── Red (F6) ──────────────────────────────────────────────────────────────
+
+static BARRIENDO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Medida cada minuto; barrido de dispositivos cada 15.
+const RED_BARRIDO_CADA: u32 = 15;
+
+#[derive(Serialize)]
+struct RedView {
+    local: Option<red::Local>,
+    wifi: red::WifiEstado,
+    dispositivos: Vec<db::Dispositivo>,
+    medidas: Vec<red::Medida>,
+    router: Option<red::Router>,
+    velocidad: Option<red::Velocidad>,
+    arreglos: Vec<db::Arreglo>,
+    barrido: Option<String>,
+    barriendo: bool,
+}
+
+fn red_view(app: &AppHandle, local: Option<red::Local>, wifi: red::WifiEstado) -> Result<RedView, String> {
+    let state = app.state::<Db>();
+    let conn = state.0.lock().map_err(|e| e.to_string())?;
+    let e = |e: rusqlite::Error| e.to_string();
+    let json = |k: &str| db::ajuste(&conn, k).ok().flatten();
+    let desde = gmail::utc(chrono::Utc::now() - chrono::Duration::hours(24));
+    Ok(RedView {
+        local,
+        wifi,
+        dispositivos: db::dispositivos(&conn).map_err(e)?,
+        medidas: db::medidas(&conn, &desde).map_err(e)?,
+        router: json("red_router").and_then(|s| serde_json::from_str(&s).ok()),
+        velocidad: json("red_velocidad").and_then(|s| serde_json::from_str(&s).ok()),
+        arreglos: db::arreglos(&conn).map_err(e)?,
+        barrido: json("red_barrido"),
+        barriendo: BARRIENDO.load(std::sync::atomic::Ordering::Relaxed),
+    })
+}
+
+async fn red_leer_local(escanear: bool) -> (Option<red::Local>, red::WifiEstado) {
+    tauri::async_runtime::spawn_blocking(move || {
+        let l = red::local();
+        let w = red::wifi(l.as_ref(), escanear);
+        (l, w)
+    })
+    .await
+    .unwrap_or_default()
+}
+
+#[tauri::command]
+async fn red_status(app: AppHandle, escanear: bool) -> Result<RedView, String> {
+    let (l, w) = red_leer_local(escanear).await;
+    red_view(&app, l, w)
+}
+
+/// Tabla de fabricantes del IEEE: se descarga una vez al mes (unos 4 MB) y se guarda compacta.
+async fn red_oui(app: &AppHandle) -> std::collections::HashMap<String, String> {
+    let Ok(dir) = app.path().app_data_dir() else { return Default::default() };
+    let ruta = dir.join("oui.txt");
+    let vieja = std::fs::metadata(&ruta)
+        .and_then(|m| m.modified())
+        .map(|t| t.elapsed().unwrap_or_default() > std::time::Duration::from_secs(30 * 86_400))
+        .unwrap_or(true);
+    if vieja {
+        let r = async {
+            let c = reqwest::Client::builder().timeout(std::time::Duration::from_secs(90)).user_agent("LIFE").build().map_err(|e| e.to_string())?;
+            let csv = c.get(red::OUI_URL).send().await.map_err(|e| e.to_string())?.error_for_status().map_err(|e| e.to_string())?.text().await.map_err(|e| e.to_string())?;
+            let t = red::compactar_oui(&csv);
+            if t.len() < 100_000 {
+                return Err("tabla OUI demasiado corta".to_string());
+            }
+            std::fs::write(&ruta, t).map_err(|e| e.to_string())
+        }
+        .await;
+        if let Err(e) = r {
+            log::warn!("red: no se pudo bajar la tabla de fabricantes: {e}");
+        }
+    }
+    std::fs::read_to_string(&ruta).map(|t| red::cargar_oui(&t)).unwrap_or_default()
+}
+
+/// Barrido de dispositivos. Avisa de los nuevos salvo en el primer barrido (que trae a todos).
+async fn red_barrido(app: &AppHandle) -> Result<(), String> {
+    use std::sync::atomic::Ordering;
+    if BARRIENDO.swap(true, Ordering::SeqCst) {
+        return Ok(());
+    }
+    let r = async {
+        let local = tauri::async_runtime::spawn_blocking(red::local).await.map_err(|e| e.to_string())?.ok_or("Sin red.")?;
+        let oui = red_oui(app).await;
+        let (vistos, router) = red::barrer(&local, &oui).await;
+        let ahora = gmail::utc(chrono::Utc::now());
+        let (nuevas, primero) = {
+            let state = app.state::<Db>();
+            let mut conn = state.0.lock().map_err(|e| e.to_string())?;
+            let primero = db::ajuste(&conn, "red_barrido").map_err(|e| e.to_string())?.is_none();
+            let nuevas = db::guardar_vistos(&mut conn, &vistos, &ahora).map_err(|e| e.to_string())?;
+            if let Some(r) = &router {
+                let _ = db::set_ajuste(&conn, "red_router", &serde_json::to_string(r).unwrap_or_default());
+            }
+            db::set_ajuste(&conn, "red_barrido", &ahora).map_err(|e| e.to_string())?;
+            (nuevas, primero)
+        };
+        log::info!("red: barrido con {} dispositivos ({} nuevos)", vistos.len(), nuevas.len());
+        if !primero {
+            use tauri_plugin_notification::NotificationExt;
+            for m in &nuevas {
+                if let Some(v) = vistos.iter().find(|v| &v.mac == m) {
+                    let quien = v.nombre.clone().or_else(|| v.fabricante.clone()).unwrap_or_else(|| if v.privado { "MAC privada".into() } else { "sin nombre".into() });
+                    let _ = app.notification().builder().title("Dispositivo nuevo en la red").body(format!("{quien} · {}", v.ip)).show();
+                }
+            }
+        }
+        Ok::<(), String>(())
+    }
+    .await;
+    BARRIENDO.store(false, Ordering::SeqCst);
+    let _ = app.emit("red-updated", ());
+    r
+}
+
+#[tauri::command]
+async fn red_barrer(app: AppHandle) -> Result<RedView, String> {
+    red_barrido(&app).await?;
+    let (l, w) = red_leer_local(false).await;
+    red_view(&app, l, w)
+}
+
+/// Medida del minuto: latencia, pérdida, DNS y la señal del Wi-Fi.
+async fn red_medir(app: &AppHandle) {
+    let m = tauri::async_runtime::spawn_blocking(|| {
+        let l = red::local()?;
+        let mut m = red::medir(&l);
+        if let Some(w) = red::wifi(Some(&l), false).wifi.filter(|w| w.principal) {
+            m.senal = Some(w.senal);
+            m.rx = Some(w.rx_mbps);
+        }
+        Some(m)
+    })
+    .await
+    .ok()
+    .flatten();
+    if let Some(m) = m {
+        let state = app.state::<Db>();
+        if let Ok(conn) = state.0.lock() {
+            let _ = db::guardar_medida(&conn, &m);
+        }
+    }
+}
+
+#[tauri::command]
+async fn red_velocidad(app: AppHandle) -> Result<red::Velocidad, String> {
+    let puerta = tauri::async_runtime::spawn_blocking(red::local).await.ok().flatten().and_then(|l| l.puerta.parse().ok());
+    let v = red::velocidad(puerta).await?;
+    let state = app.state::<Db>();
+    let conn = state.0.lock().map_err(|e| e.to_string())?;
+    db::set_ajuste(&conn, "red_velocidad", &serde_json::to_string(&v).unwrap_or_default()).map_err(|e| e.to_string())?;
+    Ok(v)
+}
+
+/// Mediana de tres pings a internet (para comparar antes y después de un arreglo).
+fn red_latencia() -> Option<f64> {
+    let mut v: Vec<f64> = (0..3).filter_map(|_| red::ping(red::INTERNET, 1500)).collect();
+    v.sort_by(|a, b| a.total_cmp(b));
+    v.get(v.len() / 2).copied()
+}
+
+/// Un arreglo en este PC. Los de administrador piden permiso a Windows; en el router no se toca nada.
+#[tauri::command]
+async fn red_arreglar(app: AppHandle, accion: String) -> Result<db::Arreglo, String> {
+    let admin = red::necesita_admin(&accion).ok_or("Arreglo desconocido.")?;
+    let a = accion.clone();
+    let (ok, detalle, antes, despues) = tauri::async_runtime::spawn_blocking(move || {
+        let l = red::local().ok_or("Sin red.")?;
+        let w = red::wifi(Some(&l), false).wifi;
+        let s = red::script(&a, &l, w.as_ref()).ok_or("Este arreglo necesita el Wi-Fi conectado.")?;
+        let antes = red_latencia();
+        let r = red::ejecutar(&s, admin);
+        // Tras reiniciar o reconectar, se espera a que vuelva la red (hasta 25 s).
+        let puerta: Option<std::net::Ipv4Addr> = l.puerta.parse().ok();
+        let t0 = std::time::Instant::now();
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        while t0.elapsed() < std::time::Duration::from_secs(25) && puerta.and_then(|g| red::ping(g, 800)).is_none() {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        }
+        let despues = red_latencia();
+        Ok::<_, String>((r.is_ok(), r.err(), antes, despues))
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    let arr = db::Arreglo { ts: gmail::utc(chrono::Utc::now()), accion, antes, despues, ok, detalle };
+    let state = app.state::<Db>();
+    let conn = state.0.lock().map_err(|e| e.to_string())?;
+    db::guardar_arreglo(&conn, &arr).map_err(|e| e.to_string())?;
+    log::info!("red: arreglo {} ok={}", arr.accion, arr.ok);
+    Ok(arr)
+}
+
+/// Nombre y tipo puestos a mano, u olvidar un dispositivo.
+#[tauri::command]
+fn red_dispositivo(app: AppHandle, mac: String, nombre: Option<String>, tipo: Option<String>, olvidar: bool) -> Result<(), String> {
+    let state = app.state::<Db>();
+    let conn = state.0.lock().map_err(|e| e.to_string())?;
+    if olvidar {
+        db::red_olvidar(&conn, &mac).map_err(|e| e.to_string())?;
+    } else {
+        db::red_manual(&conn, &mac, nombre.as_deref(), tipo.as_deref()).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Abre el panel del router (solo la puerta de enlace) o el permiso de ubicación de Windows.
+#[tauri::command]
+fn red_abrir(app: AppHandle, que: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let url = match que.as_str() {
+        "router" => format!("http://{}/", red::local().ok_or("Sin red.")?.puerta),
+        "ubicacion" => "ms-settings:privacy-location".into(),
+        _ => return Err("No se puede abrir.".into()),
+    };
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
 }
 
 /// Carpeta vacía desde la que se llama a Claude Code (sin CLAUDE.md ni ajustes de proyecto).
@@ -1265,7 +1488,7 @@ fn avisar_banco(app: &AppHandle) -> Result<(), String> {
         .notification()
         .builder()
         .title("Revolut · renovar acceso")
-        .body(if dias < 0 { "El permiso del banco ha caducado. Renuévalo en LIFE → F6.".to_string() } else { format!("Al permiso del banco le quedan {dias} días. Renuévalo en LIFE → F6.") })
+        .body(if dias < 0 { "El permiso del banco ha caducado. Renuévalo en LIFE → F7.".to_string() } else { format!("Al permiso del banco le quedan {dias} días. Renuévalo en LIFE → F7.") })
         .show();
     db::set_ajuste(&conn, "aviso_banco", &hasta).map_err(|e| e.to_string())
 }
@@ -1440,6 +1663,22 @@ pub fn run() {
                     tokio::time::sleep(TICK).await;
                 }
             });
+            // Red: una medida por minuto y un barrido de dispositivos cada 15 (el primero, al minuto de arrancar).
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(20)).await;
+                let mut n: u32 = 0;
+                loop {
+                    red_medir(&handle).await;
+                    if n % RED_BARRIDO_CADA == 2 {
+                        if let Err(e) = red_barrido(&handle).await {
+                            log::warn!("red: {e}");
+                        }
+                    }
+                    n = n.wrapping_add(1);
+                    tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                }
+            });
             Ok(())
         })
         // Cerrar la ventana la esconde en la bandeja; para salir, menú de la bandeja → Salir.
@@ -1487,7 +1726,13 @@ pub fn run() {
             parte_generar,
             preguntar,
             categorizar_ia,
-            tokens_status
+            tokens_status,
+            red_status,
+            red_barrer,
+            red_velocidad,
+            red_arreglar,
+            red_dispositivo,
+            red_abrir
         ])
         .run(tauri::generate_context!())
         .expect("error al arrancar LIFE");

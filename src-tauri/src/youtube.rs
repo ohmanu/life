@@ -251,7 +251,7 @@ async fn acceso(client_id: &str, secret: &str, refresh: &str) -> Result<String, 
         return Ok(t.to_string());
     }
     Err(match v["error"].as_str() {
-        Some("invalid_grant") => "Google ha retirado el permiso (o la app sigue en «Prueba» y caducó a los 7 días). Vuelve a conectar YouTube en F6.".into(),
+        Some("invalid_grant") => "Google ha retirado el permiso (o la app sigue en «Prueba» y caducó a los 7 días). Vuelve a conectar YouTube en F7.".into(),
         _ => format!("Google rechazó la renovación. {}", v["error_description"].as_str().unwrap_or("")),
     })
 }

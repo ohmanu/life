@@ -178,6 +178,16 @@ const MIGRATIONS: &[&str] = &[
     CREATE TABLE ig_publicaciones (id TEXT PRIMARY KEY, fecha TEXT NOT NULL, tipo TEXT NOT NULL);
     CREATE INDEX ig_publicaciones_fecha ON ig_publicaciones (fecha);
     ",
+    // 16 · Red (F6): dispositivos de casa (lo puesto a mano manda), medidas por minuto y arreglos hechos
+    "
+    CREATE TABLE red_dispositivos (
+      mac TEXT PRIMARY KEY, ip TEXT NOT NULL, nombre TEXT, fabricante TEXT, servicios TEXT NOT NULL DEFAULT '',
+      modelo TEXT, tipo_upnp TEXT, privado INTEGER NOT NULL DEFAULT 0,
+      nombre_manual TEXT, tipo_manual TEXT, primero TEXT NOT NULL, ultimo TEXT NOT NULL
+    );
+    CREATE TABLE red_medidas (ts TEXT PRIMARY KEY, router_ms REAL, inet_ms REAL, perdida REAL NOT NULL, dns_ms REAL, senal INTEGER, rx REAL);
+    CREATE TABLE red_arreglos (ts TEXT PRIMARY KEY, accion TEXT NOT NULL, antes REAL, despues REAL, ok INTEGER NOT NULL, detalle TEXT);
+    ",
 ];
 
 /// Huella de un id de correo (FNV-1a de 64 bits): sirve para reconocerlo sin guardarlo.
@@ -405,6 +415,131 @@ pub fn set_ajuste(conn: &Connection, clave: &str, valor: &str) -> rusqlite::Resu
         params![clave, valor],
     )?;
     Ok(())
+}
+
+// ── Red ───────────────────────────────────────────────────────────────────
+
+#[derive(serde::Serialize, Clone, Debug)]
+pub struct Dispositivo {
+    pub mac: String,
+    pub ip: String,
+    pub nombre: Option<String>,
+    pub fabricante: Option<String>,
+    pub servicios: String,
+    pub modelo: Option<String>,
+    pub tipo_upnp: Option<String>,
+    pub privado: bool,
+    pub nombre_manual: Option<String>,
+    pub tipo_manual: Option<String>,
+    pub primero: String,
+    pub ultimo: String,
+}
+
+/// Guarda un barrido y devuelve las MAC que no se habían visto nunca. Lo puesto a mano no se toca,
+/// y un dato que esta vez no llegó (nombre, fabricante…) conserva el anterior.
+pub fn guardar_vistos(conn: &mut Connection, vistos: &[crate::red::Visto], ahora: &str) -> rusqlite::Result<Vec<String>> {
+    let tx = conn.transaction()?;
+    let mut nuevas = Vec::new();
+    for v in vistos {
+        let existe: bool = tx.query_row("SELECT 1 FROM red_dispositivos WHERE mac = ?1", [&v.mac], |_| Ok(true)).optional()?.unwrap_or(false);
+        if !existe {
+            nuevas.push(v.mac.clone());
+        }
+        tx.execute(
+            "INSERT INTO red_dispositivos (mac, ip, nombre, fabricante, servicios, modelo, tipo_upnp, privado, primero, ultimo)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
+             ON CONFLICT(mac) DO UPDATE SET ip = excluded.ip,
+               nombre = coalesce(excluded.nombre, nombre), fabricante = coalesce(excluded.fabricante, fabricante),
+               servicios = CASE WHEN excluded.servicios <> '' THEN excluded.servicios ELSE servicios END,
+               modelo = coalesce(excluded.modelo, modelo), tipo_upnp = coalesce(excluded.tipo_upnp, tipo_upnp),
+               privado = excluded.privado, ultimo = excluded.ultimo",
+            params![v.mac, v.ip, v.nombre, v.fabricante, v.servicios, v.modelo, v.tipo_upnp, v.privado as i64, ahora],
+        )?;
+    }
+    tx.commit()?;
+    Ok(nuevas)
+}
+
+pub fn dispositivos(conn: &Connection) -> rusqlite::Result<Vec<Dispositivo>> {
+    let mut st = conn.prepare(
+        "SELECT mac, ip, nombre, fabricante, servicios, modelo, tipo_upnp, privado, nombre_manual, tipo_manual, primero, ultimo
+         FROM red_dispositivos ORDER BY ultimo DESC",
+    )?;
+    let rows = st.query_map([], |r| {
+        Ok(Dispositivo {
+            mac: r.get(0)?,
+            ip: r.get(1)?,
+            nombre: r.get(2)?,
+            fabricante: r.get(3)?,
+            servicios: r.get(4)?,
+            modelo: r.get(5)?,
+            tipo_upnp: r.get(6)?,
+            privado: r.get::<_, i64>(7)? != 0,
+            nombre_manual: r.get(8)?,
+            tipo_manual: r.get(9)?,
+            primero: r.get(10)?,
+            ultimo: r.get(11)?,
+        })
+    })?;
+    rows.collect()
+}
+
+/// Nombre y tipo puestos a mano (vacío = quitar).
+pub fn red_manual(conn: &Connection, mac: &str, nombre: Option<&str>, tipo: Option<&str>) -> rusqlite::Result<usize> {
+    let limpio = |s: Option<&str>| s.map(str::trim).filter(|s| !s.is_empty()).map(String::from);
+    conn.execute(
+        "UPDATE red_dispositivos SET nombre_manual = ?2, tipo_manual = ?3 WHERE mac = ?1",
+        params![mac, limpio(nombre), limpio(tipo)],
+    )
+}
+
+pub fn red_olvidar(conn: &Connection, mac: &str) -> rusqlite::Result<usize> {
+    conn.execute("DELETE FROM red_dispositivos WHERE mac = ?1", [mac])
+}
+
+/// Guarda una medida y borra las de hace más de 8 días.
+pub fn guardar_medida(conn: &Connection, m: &crate::red::Medida) -> rusqlite::Result<()> {
+    conn.execute(
+        "INSERT OR REPLACE INTO red_medidas (ts, router_ms, inet_ms, perdida, dns_ms, senal, rx) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![m.ts, m.router_ms, m.inet_ms, m.perdida, m.dns_ms, m.senal, m.rx],
+    )?;
+    let limite = crate::gmail::utc(chrono::Utc::now() - chrono::Duration::days(8));
+    conn.execute("DELETE FROM red_medidas WHERE ts < ?1", [limite])?;
+    Ok(())
+}
+
+pub fn medidas(conn: &Connection, desde: &str) -> rusqlite::Result<Vec<crate::red::Medida>> {
+    let mut st = conn.prepare("SELECT ts, router_ms, inet_ms, perdida, dns_ms, senal, rx FROM red_medidas WHERE ts >= ?1 ORDER BY ts")?;
+    let rows = st.query_map([desde], |r| {
+        Ok(crate::red::Medida { ts: r.get(0)?, router_ms: r.get(1)?, inet_ms: r.get(2)?, perdida: r.get(3)?, dns_ms: r.get(4)?, senal: r.get(5)?, rx: r.get(6)? })
+    })?;
+    rows.collect()
+}
+
+#[derive(serde::Serialize, Clone, Debug)]
+pub struct Arreglo {
+    pub ts: String,
+    pub accion: String,
+    pub antes: Option<f64>,
+    pub despues: Option<f64>,
+    pub ok: bool,
+    pub detalle: Option<String>,
+}
+
+pub fn guardar_arreglo(conn: &Connection, a: &Arreglo) -> rusqlite::Result<()> {
+    conn.execute(
+        "INSERT OR REPLACE INTO red_arreglos (ts, accion, antes, despues, ok, detalle) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![a.ts, a.accion, a.antes, a.despues, a.ok as i64, a.detalle],
+    )?;
+    Ok(())
+}
+
+pub fn arreglos(conn: &Connection) -> rusqlite::Result<Vec<Arreglo>> {
+    let mut st = conn.prepare("SELECT ts, accion, antes, despues, ok, detalle FROM red_arreglos ORDER BY ts DESC LIMIT 12")?;
+    let rows = st.query_map([], |r| {
+        Ok(Arreglo { ts: r.get(0)?, accion: r.get(1)?, antes: r.get(2)?, despues: r.get(3)?, ok: r.get::<_, i64>(4)? != 0, detalle: r.get(5)? })
+    })?;
+    rows.collect()
 }
 
 // ── Encargos ──────────────────────────────────────────────────────────────

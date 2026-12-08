@@ -7,7 +7,8 @@ const tabs = [
   { id: "dinero", key: "F3", label: "Dinero" },
   { id: "codigo", key: "F4", label: "Código" },
   { id: "ig", key: "F5", label: "IG" },
-  { id: "conexiones", key: "F6", label: "Conexiones" },
+  { id: "red", key: "F6", label: "Red" },
+  { id: "conexiones", key: "F7", label: "Conexiones" },
 ];
 ---
 <!doctype html>
@@ -18,6 +19,29 @@ const tabs = [
     <title>LIFE</title>
   </head>
   <body>
+    <!-- Iconos de la pestaña Red: trazo de 1,5 px en cuadrícula de 24, esquinas rectas. -->
+    <svg class="iconos" width="0" height="0" aria-hidden="true"><defs>
+      <symbol id="i-internet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.5 3.5 3.5 14.5 0 18M12 3c-3.5 3.5-3.5 14.5 0 18"/></symbol>
+      <symbol id="i-router" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="12" width="18" height="7"/><path d="M7 12V4M17 12V4M7 15.5h1M10.5 15.5h1M15 15.5h3"/></symbol>
+      <symbol id="i-pc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="4" width="18" height="12"/><path d="M12 16v4M8 20h8M6 7h4"/></symbol>
+      <symbol id="i-portatil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="5" y="5" width="14" height="10"/><path d="M2 19h20l-2-4H4z"/></symbol>
+      <symbol id="i-movil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="7" y="2" width="10" height="20" rx="1.5"/><path d="M11 18.5h2"/></symbol>
+      <symbol id="i-tablet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="4" y="3" width="16" height="18" rx="1.5"/><path d="M11 18h2"/></symbol>
+      <symbol id="i-reloj" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="7" y="6" width="10" height="12" rx="2"/><path d="M9 6l1-4h4l1 4M9 18l1 4h4l1-4M12 9.5V12h2"/></symbol>
+      <symbol id="i-impresora" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M7 8V3h10v5"/><rect x="3" y="8" width="18" height="8"/><rect x="7" y="13" width="10" height="8"/><path d="M17 11h1M9.5 16h5M9.5 18.5h5"/></symbol>
+      <symbol id="i-tv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="2" y="6" width="20" height="13"/><path d="M8 2l4 4 4-4M7 22h10"/></symbol>
+      <symbol id="i-consola" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M6 8h12a4 4 0 0 1 4 4v3a3 3 0 0 1-5.4 1.8L15 15H9l-1.6 1.8A3 3 0 0 1 2 15v-3a4 4 0 0 1 4-4z"/><path d="M7 10.5v3.5M5.25 12.25h3.5M15.5 11.5h1M17.5 13.5h1"/></symbol>
+      <symbol id="i-altavoz" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="6" y="2" width="12" height="20" rx="2"/><circle cx="12" cy="14" r="4"/><circle cx="12" cy="6.5" r="1"/></symbol>
+      <symbol id="i-camara" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M3 6h14v8H3zM17 8.5l4-2.5v8l-4-2.5M8 14v4M5 18h6"/><circle cx="8" cy="10" r="1.6"/></symbol>
+      <symbol id="i-horno" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="3" y="3" width="18" height="18"/><path d="M3 8h18M6 5.5h1M9 5.5h1M16 5.5h2"/><rect x="7" y="11" width="10" height="7"/></symbol>
+      <symbol id="i-nevera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="6" y="2" width="12" height="20"/><path d="M6 9h12M9 4.5v2.5M9 12v4"/></symbol>
+      <symbol id="i-lavadora" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="4" y="2" width="16" height="20"/><path d="M4 7h16M7 4.5h1M10 4.5h1"/><circle cx="12" cy="14" r="4.5"/><path d="M9.5 15c1.5-1.2 3.5 1.2 5 0"/></symbol>
+      <symbol id="i-cafetera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M6 3h12v5H6zM8 8v3M16 8v3M6 21h12M8 21l1-8h6l1 8M15 15h2.5a1.5 1.5 0 0 1 0 3H15.5"/></symbol>
+      <symbol id="i-aspirador" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="2.5"/><path d="M6 15.5h12"/></symbol>
+      <symbol id="i-bombilla" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
+      <symbol id="i-enchufe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="12" cy="12" r="5"/><path d="M10 12h.5M13.5 12h.5"/></symbol>
+      <symbol id="i-desconocido" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter"><rect x="4" y="4" width="16" height="16" stroke-dasharray="3 2"/><path d="M10 9.5a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6 1V14M12 16.5v.5"/></symbol>
+    </defs></svg>
     <div class="app" id="app">
       <header>
         <div class="titlebar">
@@ -149,7 +173,7 @@ const tabs = [
                   <span id="m-label">—</span>
                   <button type="button" class="btn" id="m-next" aria-label="Mes siguiente">▸</button>
                 </div>
-                <span class="muted" id="rv-info">SIN DATOS · CONECTA REVOLUT EN F6</span>
+                <span class="muted" id="rv-info">SIN DATOS · CONECTA REVOLUT EN F7</span>
               </div>
               <div class="msg" data-rv-msg role="status"></div>
             </div>
@@ -256,6 +280,52 @@ const tabs = [
               <div class="cell-h"><h3>Publicaciones</h3><span class="jp">投稿</span></div>
               <div class="posts" id="ig-posts"></div>
               <div class="foot"><span>ESTADÍSTICAS DE LAS 24 MÁS RECIENTES · META LAS DA CON HASTA 48 H DE RETRASO</span><span id="ig-posts-n"></span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- RED -->
+        <section class="view" id="v-red" role="tabpanel" aria-labelledby="tab-red" hidden>
+          <div class="grid">
+            <div class="cell c-12">
+              <div class="cell-h"><h3 id="red-esq-h">Esquema de red</h3><span class="jp">配線図</span></div>
+              <div class="esq" id="red-esq"><svg id="red-esq-svg" role="img" aria-label="Esquema de la red de casa"></svg></div>
+              <div class="leyenda" id="red-leyenda"></div>
+            </div>
+            <div class="cell c-4">
+              <div class="cell-h"><h3>Router</h3><span class="jp">ルーター</span></div>
+              <div class="kpi"><div class="v" id="red-router-v">—</div><div class="d muted" id="red-router-d"></div></div>
+              <div class="rows red-kv" id="red-router"></div>
+              <div class="foot"><span id="red-router-foot"></span><button class="btn" type="button" id="red-panel">Abrir el panel</button></div>
+            </div>
+            <div class="cell c-4">
+              <div class="cell-h"><h3>Tu conexión</h3><span class="jp">無線</span></div>
+              <div class="kpi"><div class="v" id="red-wifi-v">—</div><div class="d muted" id="red-wifi-d"></div></div>
+              <div class="meter" id="red-meter"><i></i></div>
+              <div class="rows red-kv" id="red-wifi"></div>
+              <div class="foot"><span id="red-vel-foot">SIN PRUEBA DE VELOCIDAD</span><button class="btn" type="button" id="red-vel">Probar velocidad</button></div>
+            </div>
+            <div class="cell c-4">
+              <div class="cell-h"><h3>Redes cercanas</h3><span class="jp">周辺</span></div>
+              <svg class="heat-svg" id="red-canales" viewBox="0 0 300 130" role="img" aria-label="Redes Wi-Fi cercanas por canal"></svg>
+              <div class="foot"><span id="red-cerca-foot"></span><button class="btn" type="button" id="red-ubic" hidden>Permiso de ubicación</button></div>
+            </div>
+            <div class="cell c-7">
+              <div class="cell-h"><h3>Diagnóstico</h3><span class="jp">診断</span></div>
+              <ul class="diag" id="red-diag"></ul>
+              <div class="guia" id="red-guia" hidden></div>
+              <div class="msg" id="red-msg" role="status"></div>
+              <div class="foot"><span id="red-arr-foot"></span><span>LOS DE ADMINISTRADOR PIDEN PERMISO A WINDOWS · EL ROUTER, SOLO GUIADO</span></div>
+            </div>
+            <div class="cell c-5">
+              <div class="cell-h"><h3>Latencia · 24 h</h3><span class="jp">遅延</span></div>
+              <svg class="heat-svg" id="red-lat" viewBox="0 0 400 150" role="img" aria-label="Latencia al router y a internet en las últimas 24 horas"></svg>
+              <div class="foot"><span>— ROUTER · ┄ INTERNET</span><span id="red-lat-foot">CADA MINUTO</span></div>
+            </div>
+            <div class="cell c-12">
+              <div class="cell-h"><h3 id="red-dev-h">Dispositivos</h3><span class="jp">機器</span></div>
+              <div class="devs" id="red-devs"></div>
+              <div class="foot"><span id="red-dev-foot">SIN BARRER</span><span><button class="btn" type="button" id="red-editar">Editar nombres y tipos</button> <button class="btn" type="button" id="red-barrer">Barrer ahora</button></span></div>
             </div>
           </div>
         </section>

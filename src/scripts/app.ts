@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { enable, disable, isEnabled } from "@tauri-apps/plugin-autostart";
+import { cargarRed, iniciarRed } from "./red";
 
 type Day = { date: string; count: number; level: number };
 type Repo = { name: string; pushed_at: string; private: boolean; language: string | null };
@@ -227,6 +228,7 @@ function select(tab: HTMLButtonElement, silencio = false) {
     if (vista === "v-hoy" && radarState.length) sonarRadar();
   }
   if (vista === "v-codigo") cargarTokens();
+  if (vista === "v-red") cargarRed(true);
   tabs.forEach(t => {
     const on = t === tab;
     t.setAttribute("aria-selected", String(on));
@@ -243,6 +245,8 @@ tabs.forEach((t, i) => {
     select(n); n.focus();
   });
 });
+
+iniciarRed();
 
 /* ---------- privacidad y teclado ---------- */
 const pb = $<HTMLButtonElement>("privacy");
@@ -353,7 +357,7 @@ function dibujarRadar() {
     const n = notaRadar(cur);
     radarNotaBase = cur
       ? `${esc(n.resumen)}${n.resumen ? " " : ""}<span class="muted">· CLAUDE ${stamp(cur.guardado)}</span>`
-      : TAURI && clState?.sesion ? `<span class="muted">CLAUDE PUNTUARÁ LA SEMANA TRAS EL PARTE DE HOY</span>` : `<span class="muted">NECESITA CLAUDE (F6)</span>`;
+      : TAURI && clState?.sesion ? `<span class="muted">CLAUDE PUNTUARÁ LA SEMANA TRAS EL PARTE DE HOY</span>` : `<span class="muted">NECESITA CLAUDE (F7)</span>`;
     $("radar-nota").innerHTML = radarNotaBase;
   }
   historial();
@@ -468,7 +472,7 @@ function setText(key: string, value: string) {
 }
 
 /** Cuadrícula de un año por días (como la de GitHub). `tip` da el texto de cada cuadro. */
-function heat(days: Day[], id = "heat", vacio = "SIN DATOS · CONECTA GITHUB EN F6", tip: (d: Day) => string = d => `${d.date} · ${d.count}`) {
+function heat(days: Day[], id = "heat", vacio = "SIN DATOS · CONECTA GITHUB EN F7", tip: (d: Day) => string = d => `${d.date} · ${d.count}`) {
   const svg = $(id) as unknown as SVGSVGElement;
   svg.replaceChildren();
   const s = 12, g = 2, x0 = 30, y0 = 18, op = [0, .25, .5, .75, 1];
@@ -514,7 +518,7 @@ const fechaLarga = (f: string) => new Date(f + "T00:00:00").toLocaleDateString("
 function heatGastos() {
   const list = rvState.movimientos;
   const foot = $("heat-gas-foot");
-  if (!list.length) { heat([], "heat-gas", "SIN DATOS · CONECTA REVOLUT EN F6"); foot.textContent = ""; return; }
+  if (!list.length) { heat([], "heat-gas", "SIN DATOS · CONECTA REVOLUT EN F7"); foot.textContent = ""; return; }
   const dias = ultimoAno();
   const por = new Map<string, { n: number; total: number }>();
   for (const m of list) {
@@ -538,7 +542,7 @@ function heatGastos() {
 function heatPublicaciones() {
   const ig = igState.snapshot;
   const foot = $("heat-ig-foot");
-  if (!ig) { heat([], "heat-ig", igState.connected ? "SINCRONIZANDO…" : "SIN DATOS · CONECTA INSTAGRAM EN F6"); foot.textContent = ""; return; }
+  if (!ig) { heat([], "heat-ig", igState.connected ? "SINCRONIZANDO…" : "SIN DATOS · CONECTA INSTAGRAM EN F7"); foot.textContent = ""; return; }
   const por = new Map((ig.actividad ?? []).map(d => [d.fecha, d]));
   const dias = ultimoAno();
   const n = dias.map(f => { const x = por.get(f); return x ? x.posts + x.historias : 0; });
@@ -560,7 +564,7 @@ let selected: string | null = null;
 function briefEncargos(lines: string[]) {
   const g = gmState;
   if (!g.connected && !g.encargos.length) {
-    lines.push(`Gmail sin conectar. Ve a <b>F6 · Conexiones</b> para leer los encargos de la web.`);
+    lines.push(`Gmail sin conectar. Ve a <b>F7 · Conexiones</b> para leer los encargos de la web.`);
     return;
   }
   const sin = g.encargos.filter(sinResponder).sort((a, b) => a.recibido.localeCompare(b.recibido));
@@ -581,7 +585,7 @@ function briefEncargos(lines: string[]) {
 function briefGitHub(lines: string[]) {
   const gh = ghState.snapshot;
   if (!gh) {
-    lines.push(ghState.connected ? "GitHub conectado. Sincronizando…" : `GitHub sin conectar. Ve a <b>F6 · Conexiones</b> y pega un token de solo lectura.`);
+    lines.push(ghState.connected ? "GitHub conectado. Sincronizando…" : `GitHub sin conectar. Ve a <b>F7 · Conexiones</b> y pega un token de solo lectura.`);
     return;
   }
   const last = gh.repos[0];
@@ -664,7 +668,7 @@ function board(list: Encargo[]) {
   if (!list.length) {
     el.innerHTML = gmState.connected
       ? `<div class="board-empty">Ningún encargo todavía. LIFE mira Gmail cada 10 minutos.</div>`
-      : `<div class="board-empty">Conecta Gmail en <b>F6 · Conexiones</b> para traer las hojas de encargo de glutamatocult.com.</div>`;
+      : `<div class="board-empty">Conecta Gmail en <b>F7 · Conexiones</b> para traer las hojas de encargo de glutamatocult.com.</div>`;
     return;
   }
   const desc = list.filter(e => e.estado === "descartado").length;
@@ -748,7 +752,7 @@ function renderGmail(g: Gmail) {
   const has = g.connected || list.length > 0;
 
   setE("sin", has ? String(sin.length) : "—", late.length > 0);
-  setE("sin_d", !has ? "conecta Gmail en F6" : late.length ? `${late.length} pasa${late.length === 1 ? "" : "n"} de ${LIMITE_H} h` : sin.length ? `el más antiguo: ${espera(sin.sort((a, b) => a.recibido.localeCompare(b.recibido))[0].recibido)}` : "al día");
+  setE("sin_d", !has ? "conecta Gmail en F7" : late.length ? `${late.length} pasa${late.length === 1 ? "" : "n"} de ${LIMITE_H} h` : sin.length ? `el más antiguo: ${espera(sin.sort((a, b) => a.recibido.localeCompare(b.recibido))[0].recibido)}` : "al día");
   setE("abiertos", has ? String(list.filter(abierto).length) : "—");
   setE("abiertos_d", has ? `de ${list.length} en total` : "");
   setE("mes", has ? String(mes) : "—");
@@ -848,7 +852,7 @@ function igDelta(ig: Instagram) {
 function igChart(ig: Instagram | null) {
   const svg = $("ig-chart") as unknown as SVGSVGElement;
   svg.replaceChildren();
-  if (!ig || !ig.reach.length) { label(svg, 10, 75, ig ? "SIN ESTADÍSTICAS DE ALCANCE TODAVÍA" : "SIN DATOS · CONECTA INSTAGRAM EN F6", { fill: K.grid }); return; }
+  if (!ig || !ig.reach.length) { label(svg, 10, 75, ig ? "SIN ESTADÍSTICAS DE ALCANCE TODAVÍA" : "SIN DATOS · CONECTA INSTAGRAM EN F7", { fill: K.grid }); return; }
   const l = 40, r = 552, top = 14, base = 122, n = ig.reach.length, gw = (r - l) / n, bw = Math.max(2, gw * .62);
   const max = Math.max(1, ...ig.reach.map(d => d.valor));
   for (let k = 0; k <= 2; k++) {
@@ -889,7 +893,7 @@ function igPosts(ig: Instagram | null) {
   const el = $("ig-posts");
   const posts = ig?.posts ?? [];
   $("ig-posts-n").textContent = ig ? `${fmt(ig.media_count)} EN TOTAL` : "";
-  if (!posts.length) { el.innerHTML = `<p class="muted">${ig ? "Sin publicaciones." : "Conecta Instagram en F6."}</p>`; return; }
+  if (!posts.length) { el.innerHTML = `<p class="muted">${ig ? "Sin publicaciones." : "Conecta Instagram en F7."}</p>`; return; }
   const best = (k: keyof IgPost) => Math.max(0, ...posts.map(p => (p[k] as number | null) ?? 0));
   const tops = { reach: best("reach"), views: best("views"), likes: best("likes") };
   const cell = (v: number | null, top?: number) => `<span class="n${top && v && v === top ? " best" : ""}">${num(v)}</span>`;
@@ -918,7 +922,7 @@ function renderInstagram(st: Status<Instagram>) {
   const d = ig ? igDelta(ig) : null;
   $("ig-h").textContent = ig ? `Instagram · @${ig.username}` : "Instagram";
   setI("seg", ig ? fmt(ig.followers) : "—");
-  setI("seg_d", ig ? (d ? `${d.delta >= 0 ? "+" : ""}${fmt(d.delta)} en ${d.dias} d · sigues a ${fmt(ig.follows)}` : `sigues a ${fmt(ig.follows)} · historia desde hoy`) : st.connected ? "sincronizando…" : "conecta Instagram en F6");
+  setI("seg_d", ig ? (d ? `${d.delta >= 0 ? "+" : ""}${fmt(d.delta)} en ${d.dias} d · sigues a ${fmt(ig.follows)}` : `sigues a ${fmt(ig.follows)} · historia desde hoy`) : st.connected ? "sincronizando…" : "conecta Instagram en F7");
   setI("reach", ig ? num(ig.reach_30) : "—");
   setI("reach_d", ig && ig.engaged_30 !== null ? `${fmt(ig.engaged_30)} cuentas interactuaron` : "");
   setI("views", ig ? num(ig.views_30) : "—");
@@ -1028,7 +1032,7 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${pad(Math.round(s % 60))}`;
 function ytChart(yt: YouTube | null) {
   const svg = $("yt-chart") as unknown as SVGSVGElement;
   svg.replaceChildren();
-  if (!yt || !yt.dias.length) { label(svg, 0, 40, yt ? "SIN DATOS DE ANALYTICS TODAVÍA" : "SIN DATOS · CONECTA YOUTUBE EN F6", { fill: K.grid, "font-size": 9 }); return; }
+  if (!yt || !yt.dias.length) { label(svg, 0, 40, yt ? "SIN DATOS DE ANALYTICS TODAVÍA" : "SIN DATOS · CONECTA YOUTUBE EN F7", { fill: K.grid, "font-size": 9 }); return; }
   const n = yt.dias.length, max = Math.max(1, ...yt.dias.map(d => d.views));
   const X = (i: number) => 2 + i * (296 / Math.max(1, n - 1)), Y = (v: number) => 60 - v / max * 52;
   for (let k = 0; k < 3; k++) svgEl("line", { x1: 0, y1: 8 + k * 26, x2: 300, y2: 8 + k * 26, stroke: K.grid, "stroke-width": 1, "stroke-dasharray": "2 4" }, svg);
@@ -1048,7 +1052,7 @@ function renderYouTube(v: YtView) {
   $("yt-h").textContent = yt ? `YouTube · ${yt.channel}` : "YouTube";
   const neto = yt && yt.subs_ganados_28 !== null ? yt.subs_ganados_28 - (yt.subs_perdidos_28 ?? 0) : null;
   setY("subs", yt ? (yt.subscribers === null ? "oculto" : fmt(yt.subscribers)) : "—");
-  setY("subs_d", yt ? (neto !== null ? `${neto >= 0 ? "+" : ""}${fmt(neto)} en 28 d` : `${fmt(yt.video_count)} vídeos`) : v.connected ? "sincronizando…" : "conecta YouTube en F6");
+  setY("subs_d", yt ? (neto !== null ? `${neto >= 0 ? "+" : ""}${fmt(neto)} en 28 d` : `${fmt(yt.video_count)} vídeos`) : v.connected ? "sincronizando…" : "conecta YouTube en F7");
   setY("views", yt ? num(yt.views_28) : "—");
   setY("views_d", yt ? `${fmt(yt.total_views)} en total` : "");
   setY("horas", yt && yt.minutes_28 !== null ? fmt(yt.minutes_28 / 60, yt.minutes_28 < 600 ? 1 : 0) : "—");
@@ -1293,7 +1297,7 @@ function renderClaude() {
   const listo = !!s?.sesion;
   $<HTMLButtonElement>("ask-go").disabled = !listo;
   $<HTMLInputElement>("ask-q").disabled = !listo;
-  $("ask-foot").textContent = !TAURI ? "EN MODO DEMO NO SE PREGUNTA A CLAUDE" : listo ? "CLAUDE RESPONDE CON TUS DATOS DE LIFE · NO GUARDA LA PREGUNTA" : "INICIA SESIÓN EN CLAUDE CODE (F6 → CLAUDE) PARA PREGUNTAR";
+  $("ask-foot").textContent = !TAURI ? "EN MODO DEMO NO SE PREGUNTA A CLAUDE" : listo ? "CLAUDE RESPONDE CON TUS DATOS DE LIFE · NO GUARDA LA PREGUNTA" : "INICIA SESIÓN EN CLAUDE CODE (F7 → CLAUDE) PARA PREGUNTAR";
   const src = document.getElementById("src-claude");
   if (src) { src.className = "src" + (s?.sesion && s.activo ? " on" : TAURI && s && !s.sesion ? " err" : ""); src.title = s?.sesion ? "Claude Code con sesión" : "Claude Code sin sesión"; }
 }
@@ -1789,7 +1793,7 @@ function saldos(list: Mov[], p: Patrimonio) {
 
 function patri(s: ReturnType<typeof saldos>) {
   const el = $("patri");
-  if (!s.hay) { el.innerHTML = `<p class="muted">Sin datos. Conecta Revolut en F6.</p>`; $("patri-foot").textContent = ""; return; }
+  if (!s.hay) { el.innerHTML = `<p class="muted">Sin datos. Conecta Revolut en F7.</p>`; $("patri-foot").textContent = ""; return; }
   const h = s.hucha, o = s.oroInfo;
   const pct = (a: number, b: number) => `${a >= 0 ? "+" : ""}${fmt(a / b * 100, 1)} %`;
   el.innerHTML = `
@@ -1815,7 +1819,7 @@ const setM = (key: string, value: string, alarm = false) =>
 function flow(meses: Map<string, Mes>, keys: string[], serie: number[]) {
   const svg = $("flow") as unknown as SVGSVGElement;
   svg.replaceChildren();
-  if (!meses.size) { label(svg, 20, 110, "SIN DATOS · CONECTA REVOLUT EN F6", { fill: K.grid }); return; }
+  if (!meses.size) { label(svg, 20, 110, "SIN DATOS · CONECTA REVOLUT EN F7", { fill: K.grid }); return; }
   const defs = svgEl("defs", {}, svg);
   const pat = svgEl("pattern", { id: "hatch", width: 4, height: 4, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
   svgEl("line", { x1: 0, y1: 0, x2: 0, y2: 4, stroke: K.text, "stroke-width": 1.2 }, pat);
@@ -1912,7 +1916,7 @@ function movs(list: Mov[]) {
     : list.filter(m => m.fecha.startsWith(mesSel ?? "-")).reverse();
   $("movs-h").textContent = soloSinCategoria ? "Movimientos sin categoría clara · todos los meses" : `Movimientos · ${MESES[mesDe(mesSel ?? mesKey(new Date())).getMonth()]}`;
   $("movs-n").textContent = rows.length ? `${rows.length} MOVIMIENTO${rows.length === 1 ? "" : "S"}` : "";
-  if (!rows.length) { el.innerHTML = `<p class="muted">${list.length ? "Sin movimientos este mes." : "Conecta Revolut en F6 para ver tus movimientos."}</p>`; return; }
+  if (!rows.length) { el.innerHTML = `<p class="muted">${list.length ? "Sin movimientos este mes." : "Conecta Revolut en F7 para ver tus movimientos."}</p>`; return; }
   el.innerHTML = rows.map(m => {
     const c = catOf(m);
     const cat = editandoCats
@@ -1967,7 +1971,7 @@ function subs(list: Sub[]) {
 
 function briefDinero(lines: string[]) {
   const list = rvState.movimientos;
-  if (!list.length) { lines.push(`<span class="off">Dinero: conecta Revolut en <b>F6 · Conexiones</b>.</span>`); return; }
+  if (!list.length) { lines.push(`<span class="off">Dinero: conecta Revolut en <b>F7 · Conexiones</b>.</span>`); return; }
   const meses = porMes(list);
   const k = mesKey(new Date());
   const m = meses.get(k);
@@ -1993,7 +1997,7 @@ function briefDinero(lines: string[]) {
   const suben = subsCache.filter(s => s.sube);
   if (suben.length) lines.push(suben.map(s => `<span class="hot">${esc(s.nombre)} sube ${fmt(s.sube, 2)} €</span>`).join(" · ") + ".");
   const ultimo = list[list.length - 1];
-  if (daysAgo(ultimo.fecha.slice(0, 10)) > 35) lines.push(`<span class="off">El último movimiento del banco es del ${ddmm(fechaDe(ultimo.fecha))}: revisa la conexión en F6.</span>`);
+  if (daysAgo(ultimo.fecha.slice(0, 10)) > 35) lines.push(`<span class="off">El último movimiento del banco es del ${ddmm(fechaDe(ultimo.fecha))}: revisa la conexión en F7.</span>`);
 }
 
 function renderDinero(d: Dinero) {
@@ -2066,7 +2070,7 @@ function renderDinero(d: Dinero) {
   const origen = d.banco?.conectado
     ? `BANCO${d.banco.sincronizado ? ` · LEÍDO ${stamp(d.banco.sincronizado)}` : ""}`
     : "BANCO SIN CONEXIÓN";
-  const info = has ? `${origen} · ${fmt(list.length)} MOVIMIENTOS · ${rango}` : "SIN DATOS · CONECTA REVOLUT EN F6";
+  const info = has ? `${origen} · ${fmt(list.length)} MOVIMIENTOS · ${rango}` : "SIN DATOS · CONECTA REVOLUT EN F7";
   $("rv-info").textContent = info;
   const b = d.banco ?? SIN_BANCO;
   const dias = b.valido_hasta ? Math.floor((new Date(b.valido_hasta).getTime() - Date.now()) / DIA) : null;
