@@ -403,6 +403,8 @@ pub struct Visto {
     pub tipo_upnp: Option<String>,
     /// MAC aleatoria (administrada localmente): móviles, tablets y portátiles modernos.
     pub privado: bool,
+    /// MAC del repetidor por el que se conecta (None si llega directo al router).
+    pub via: Option<String>,
 }
 
 pub fn es_privada(mac: &str) -> bool {
@@ -851,7 +853,7 @@ pub fn abreviar_fabricante(n: &str) -> String {
 /* ---------- barrido completo ---------- */
 
 /// Barrido: despierta la red, lee la tabla ARP y pregunta nombres por mDNS, SSDP/UPnP y DNS.
-pub async fn barrer(local: &Local, oui: &HashMap<String, String>) -> (Vec<Visto>, Option<Router>) {
+pub async fn barrer(local: &Local, oui: &HashMap<String, String>, clientes: &[crate::router::Cliente]) -> (Vec<Visto>, Option<Router>) {
     let l = local.clone();
     let desde: Ipv4Addr = local.ip.parse().unwrap_or(Ipv4Addr::UNSPECIFIED);
     // mDNS y SSDP a la vez que los pings.
@@ -896,36 +898,73 @@ pub async fn barrer(local: &Local, oui: &HashMap<String, String>) -> (Vec<Visto>
     }
 
     // Un repetidor Wi-Fi contesta con su propia MAC por todo lo que cuelga de él: si una MAC sale
-    // en varias IP, cada una es un aparato distinto y se guarda como «mac@ip», sin fabricante.
-    let mut veces: HashMap<String, usize> = HashMap::new();
-    for (_, m) in &tabla {
-        *veces.entry(m.clone()).or_default() += 1;
+    // en varias IP, cada una es un aparato distinto. El repetidor es la IP que el router conoce con
+    // esa misma MAC o, si no, la única que tiene panel web; lo demás cuelga de él (`via`) y lleva
+    // la MAC real que da el router por su IP o, sin ella, «mac@ip».
+    let mut grupos: HashMap<String, Vec<Ipv4Addr>> = HashMap::new();
+    for (ip, m) in &tabla {
+        grupos.entry(m.clone()).or_default().push(*ip);
     }
+    grupos.retain(|_, ips| ips.len() > 1);
+    let del_router = |ip: Ipv4Addr| clientes.iter().find(|c| c.ip == ip.to_string());
+    let mut repetidores: HashMap<String, Ipv4Addr> = HashMap::new();
+    for (m, ips) in &grupos {
+        let rep = match ips.iter().find(|ip| del_router(**ip).is_some_and(|c| &c.mac == m)) {
+            Some(ip) => Some(*ip),
+            None => {
+                let ips = ips.clone();
+                let web: Vec<Ipv4Addr> = tokio::task::spawn_blocking(move || {
+                    ips.into_iter()
+                        .map(|ip| std::thread::spawn(move || (ip, std::net::TcpStream::connect_timeout(&(ip, 80).into(), Duration::from_millis(600)).is_ok())))
+                        .filter_map(|h| h.join().ok())
+                        .filter(|x| x.1)
+                        .map(|x| x.0)
+                        .collect()
+                })
+                .await
+                .unwrap_or_default();
+                (web.len() == 1).then(|| web[0])
+            }
+        };
+        if let Some(ip) = rep {
+            repetidores.insert(m.clone(), ip);
+        }
+    }
+    let en_arp: std::collections::HashSet<String> = tabla.iter().map(|x| x.1.clone()).collect();
     let mut vistos = Vec::new();
     for (ip, m) in tabla {
-        let compartida = veces.get(&m).is_some_and(|&n| n > 1);
+        let compartida = grupos.contains_key(&m);
+        let es_repetidor = repetidores.get(&m) == Some(&ip);
+        let cli = del_router(ip);
+        // MAC real de lo que va por el repetidor (si el router la da y no es la de otro aparato).
+        let real = cli.filter(|c| compartida && !es_repetidor && c.mac != m && !en_arp.contains(&c.mac)).map(|c| c.mac.clone());
+        let propia = real.clone().unwrap_or_else(|| m.clone());
+        let nombre_router = cli.filter(|c| c.mac == propia || es_repetidor).and_then(|c| c.nombre.clone());
+        let via = (compartida && !es_repetidor).then(|| m.clone());
         let a = anuncios.get(&ip);
         let d = descs.get(&ip).map(|x| &x.1);
         let txt = |k: &str| a.and_then(|a| a.txt.get(k).cloned());
         let nombre = txt("fn")
             .or_else(|| d.and_then(|d| d.nombre.clone()))
             .or_else(|| a.and_then(|a| a.instancias.iter().find(|i| !i.contains('@')).cloned()))
-            .or_else(|| nombres.get(&ip).cloned());
+            .or_else(|| nombres.get(&ip).cloned())
+            .or(nombre_router);
         let modelo = txt("md").or_else(|| txt("model")).or_else(|| txt("ty")).or_else(|| d.and_then(|d| d.modelo.clone()))
             .filter(|m| m.chars().any(char::is_alphabetic));
         let fab = d
             .and_then(|d| d.fabricante.clone())
             .or_else(|| txt("usb_mfg").or_else(|| txt("mfg")).or_else(|| txt("manufacturer")))
-            .or_else(|| if compartida { None } else { fabricante(oui, &m) });
+            .or_else(|| if compartida && real.is_none() { None } else { fabricante(oui, &propia) });
         vistos.push(Visto {
-            privado: !compartida && es_privada(&m),
+            privado: (!compartida || real.is_some()) && es_privada(&propia),
             ip: ip.to_string(),
             nombre,
             fabricante: fab,
             servicios: a.map(|a| a.servicios.join(" ")).unwrap_or_default(),
             modelo,
             tipo_upnp: d.and_then(|d| d.tipo.clone()),
-            mac: if compartida { format!("{m}@{ip}") } else { m },
+            mac: if real.is_some() || !compartida || es_repetidor { propia } else { format!("{m}@{ip}") },
+            via,
         });
     }
     (vistos, router)
@@ -1164,9 +1203,9 @@ mod tests {
         println!("cercanas: {}", w.cercanas.len());
         println!("medida: {:?}", medir(&l));
         let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
-        let (v, r) = rt.block_on(barrer(&l, &HashMap::new()));
+        let (v, r) = rt.block_on(barrer(&l, &HashMap::new(), &[]));
         for x in &v {
-            println!("{} privado={} nombre={:?} fab={:?} serv={} modelo={:?} upnp={:?}", x.ip, x.privado, x.nombre, x.fabricante, x.servicios, x.modelo, x.tipo_upnp);
+            println!("{} {} via={:?} privado={} nombre={:?} fab={:?} serv={} modelo={:?} upnp={:?}", x.ip, x.mac, x.via, x.privado, x.nombre, x.fabricante, x.servicios, x.modelo, x.tipo_upnp);
         }
         println!("router: {r:?}");
     }

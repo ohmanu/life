@@ -190,6 +190,11 @@ const MIGRATIONS: &[&str] = &[
     ",
     // 17 · Red: dispositivo ya revisado (deja de salir como nuevo aunque conserve el nombre captado)
     "ALTER TABLE red_dispositivos ADD COLUMN conocido INTEGER NOT NULL DEFAULT 0;",
+    // 18 · Red: repetidor por el que se conecta (su MAC; NULL si va directo al router)
+    "ALTER TABLE red_dispositivos ADD COLUMN via TEXT;",
+    // 19 · Red: el nombre puesto a mano a la fila que juntaba lo de un repetidor era de uno de sus
+    // aparatos (el que tuviera esa IP entonces), no del repetidor: se quita una vez.
+    "UPDATE red_dispositivos SET nombre_manual = NULL, tipo_manual = NULL WHERE mac IN (SELECT via FROM red_dispositivos WHERE via IS NOT NULL);",
 ];
 
 /// Huella de un id de correo (FNV-1a de 64 bits): sirve para reconocerlo sin guardarlo.
@@ -434,6 +439,7 @@ pub struct Dispositivo {
     pub nombre_manual: Option<String>,
     pub tipo_manual: Option<String>,
     pub conocido: bool,
+    pub via: Option<String>,
     pub primero: String,
     pub ultimo: String,
 }
@@ -444,23 +450,40 @@ pub fn guardar_vistos(conn: &mut Connection, vistos: &[crate::red::Visto], ahora
     let tx = conn.transaction()?;
     let mut nuevas = Vec::new();
     for v in vistos {
-        // La fila que juntaba todo lo de detrás de un repetidor (sin nada puesto a mano) sobra.
-        if let Some((m, _)) = v.mac.split_once('@') {
-            tx.execute("DELETE FROM red_dispositivos WHERE mac = ?1 AND nombre_manual IS NULL AND tipo_manual IS NULL", [m])?;
+        // El repetidor ya reconocido no necesita la fila provisional de su propia IP.
+        if v.via.is_none() && vistos.iter().any(|x| x.via.as_ref() == Some(&v.mac)) {
+            tx.execute("DELETE FROM red_dispositivos WHERE mac = ?1 AND nombre_manual IS NULL AND tipo_manual IS NULL", [format!("{}@{}", v.mac, v.ip)])?;
+        }
+        if let Some(rep) = &v.via {
+            // La fila que juntaba todo lo de detrás de un repetidor sobra si el repetidor no se
+            // reconoció (si se reconoció, esa fila es la suya) y no tiene nada puesto a mano.
+            if !vistos.iter().any(|x| &x.mac == rep) {
+                tx.execute("DELETE FROM red_dispositivos WHERE mac = ?1 AND nombre_manual IS NULL AND tipo_manual IS NULL", [rep])?;
+            }
+            // Si ya se sabe la MAC real, la fila provisional «mac@ip» pasa a ser la suya (con lo puesto a mano).
+            if !v.mac.contains('@') {
+                let provisional = format!("{rep}@{}", v.ip);
+                let ya: bool = tx.query_row("SELECT 1 FROM red_dispositivos WHERE mac = ?1", [&v.mac], |_| Ok(true)).optional()?.unwrap_or(false);
+                if ya {
+                    tx.execute("DELETE FROM red_dispositivos WHERE mac = ?1 AND nombre_manual IS NULL AND tipo_manual IS NULL", [&provisional])?;
+                } else {
+                    tx.execute("UPDATE red_dispositivos SET mac = ?2 WHERE mac = ?1", [&provisional, &v.mac])?;
+                }
+            }
         }
         let existe: bool = tx.query_row("SELECT 1 FROM red_dispositivos WHERE mac = ?1", [&v.mac], |_| Ok(true)).optional()?.unwrap_or(false);
         if !existe {
             nuevas.push(v.mac.clone());
         }
         tx.execute(
-            "INSERT INTO red_dispositivos (mac, ip, nombre, fabricante, servicios, modelo, tipo_upnp, privado, primero, ultimo)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)
+            "INSERT INTO red_dispositivos (mac, ip, nombre, fabricante, servicios, modelo, tipo_upnp, privado, primero, ultimo, via)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?10)
              ON CONFLICT(mac) DO UPDATE SET ip = excluded.ip,
                nombre = coalesce(excluded.nombre, nombre), fabricante = coalesce(excluded.fabricante, fabricante),
                servicios = CASE WHEN excluded.servicios <> '' THEN excluded.servicios ELSE servicios END,
                modelo = coalesce(excluded.modelo, modelo), tipo_upnp = coalesce(excluded.tipo_upnp, tipo_upnp),
-               privado = excluded.privado, ultimo = excluded.ultimo",
-            params![v.mac, v.ip, v.nombre, v.fabricante, v.servicios, v.modelo, v.tipo_upnp, v.privado as i64, ahora],
+               privado = excluded.privado, ultimo = excluded.ultimo, via = excluded.via",
+            params![v.mac, v.ip, v.nombre, v.fabricante, v.servicios, v.modelo, v.tipo_upnp, v.privado as i64, ahora, v.via],
         )?;
     }
     tx.commit()?;
@@ -469,7 +492,7 @@ pub fn guardar_vistos(conn: &mut Connection, vistos: &[crate::red::Visto], ahora
 
 pub fn dispositivos(conn: &Connection) -> rusqlite::Result<Vec<Dispositivo>> {
     let mut st = conn.prepare(
-        "SELECT mac, ip, nombre, fabricante, servicios, modelo, tipo_upnp, privado, nombre_manual, tipo_manual, primero, ultimo, conocido
+        "SELECT mac, ip, nombre, fabricante, servicios, modelo, tipo_upnp, privado, nombre_manual, tipo_manual, primero, ultimo, conocido, via
          FROM red_dispositivos ORDER BY ultimo DESC",
     )?;
     let rows = st.query_map([], |r| {
@@ -487,6 +510,7 @@ pub fn dispositivos(conn: &Connection) -> rusqlite::Result<Vec<Dispositivo>> {
             primero: r.get(10)?,
             ultimo: r.get(11)?,
             conocido: r.get::<_, i64>(12)? != 0,
+            via: r.get(13)?,
         })
     })?;
     rows.collect()
@@ -939,6 +963,34 @@ mod tests {
         drop(open(dir.path(), &new_key()).unwrap());
         let plain = Connection::open(dir.path().join("life.db")).unwrap();
         assert!(plain.query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get::<_, i64>(0)).is_err());
+    }
+
+    #[test]
+    fn aparatos_del_repetidor() {
+        let mut c = Connection::open_in_memory().unwrap();
+        for sql in MIGRATIONS {
+            c.execute_batch(sql).unwrap();
+        }
+        let v = |mac: &str, ip: &str, via: Option<&str>| crate::red::Visto {
+            mac: mac.into(), ip: ip.into(), nombre: None, fabricante: None, servicios: String::new(),
+            modelo: None, tipo_upnp: None, privado: false, via: via.map(String::from),
+        };
+        let rep = "42:e1:5d:54:1b:cb";
+        // Antes: todo junto en una fila con la MAC del repetidor.
+        guardar_vistos(&mut c, &[v(rep, "192.168.1.151", None)], "t0").unwrap();
+        // Sin repetidor reconocido: esa fila sobra y cada IP va como «mac@ip».
+        let n = guardar_vistos(&mut c, &[v(&format!("{rep}@192.168.1.151"), "192.168.1.151", Some(rep)), v(&format!("{rep}@192.168.1.152"), "192.168.1.152", Some(rep))], "t1").unwrap();
+        assert_eq!(n.len(), 2);
+        red_manual(&c, &format!("{rep}@192.168.1.151"), Some("PS5"), Some("consola")).unwrap();
+        guardar_vistos(&mut c, &[v(&format!("{rep}@192.168.1.149"), "192.168.1.149", Some(rep))], "t1").unwrap();
+        // Con el repetidor reconocido y la MAC real de la PS5: la fila provisional pasa a la real con su nombre.
+        let n = guardar_vistos(&mut c, &[v(rep, "192.168.1.149", None), v("b4:0a:d8:11:22:33", "192.168.1.151", Some(rep))], "t2").unwrap();
+        assert_eq!(n, [rep.to_string()]);
+        let d = dispositivos(&c).unwrap();
+        let ps5 = d.iter().find(|d| d.mac == "b4:0a:d8:11:22:33").unwrap();
+        assert_eq!((ps5.nombre_manual.as_deref(), ps5.via.as_deref(), ps5.primero.as_str()), (Some("PS5"), Some(rep), "t1"));
+        assert!(!d.iter().any(|d| d.mac == format!("{rep}@192.168.1.151") || d.mac == format!("{rep}@192.168.1.149")));
+        assert_eq!(d.iter().find(|d| d.mac == rep).unwrap().ip, "192.168.1.149");
     }
 
     #[test]

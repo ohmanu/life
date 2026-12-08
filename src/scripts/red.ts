@@ -15,6 +15,8 @@ type WifiEstado = { wifi: Wifi | null; cercanas: Cercana[]; sin_permiso: boolean
 type Dispositivo = {
   mac: string; ip: string; nombre: string | null; fabricante: string | null; servicios: string; modelo: string | null;
   tipo_upnp: string | null; privado: boolean; nombre_manual: string | null; tipo_manual: string | null; conocido?: boolean; primero: string; ultimo: string;
+  /** MAC del repetidor por el que se conecta (null: directo al router). */
+  via?: string | null;
 };
 type Medida = { ts: string; router_ms: number | null; inet_ms: number | null; perdida: number; dns_ms: number | null; senal: number | null; rx: number | null };
 type Router = {
@@ -59,6 +61,9 @@ export const TIPOS: [string, string][] = [
   ["bombilla", "Bombilla"], ["enchufe", "Enchufe"], ["router", "Router / repetidor"], ["desconocido", "Desconocido"],
 ];
 const NOMBRE_TIPO = Object.fromEntries(TIPOS);
+/** MAC de los repetidores: los dispositivos de los que cuelga algún otro (`via`). */
+let repetidores = new Set<string>();
+
 const GRUPOS: [string, string[]][] = [
   ["EQUIPOS", ["pc", "portatil", "movil", "tablet", "reloj"]],
   ["OCIO Y OFICINA", ["tv", "consola", "altavoz", "impresora", "camara"]],
@@ -89,7 +94,7 @@ const PALABRAS: [string, RegExp][] = [
 ];
 
 export function tipoAuto(d: Dispositivo, puerta: string | undefined): { tipo: string; supuesto: boolean } {
-  if (d.ip === puerta) return { tipo: "router", supuesto: false };
+  if (d.ip === puerta || repetidores.has(d.mac)) return { tipo: "router", supuesto: false };
   const s = d.servicios;
   const texto = [d.nombre, d.modelo, d.tipo_upnp, d.fabricante].filter(Boolean).join(" ").toLowerCase();
   const palabra = PALABRAS.find(([, re]) => re.test(texto))?.[0];
@@ -111,7 +116,7 @@ export function tipoAuto(d: Dispositivo, puerta: string | undefined): { tipo: st
 const tipoDe = (d: Dispositivo, puerta?: string) => d.tipo_manual ?? tipoAuto(d, puerta).tipo;
 /** El nombre que LIFE capta solo (sin el que pones a mano); vacío si no sabe ninguno. */
 const nombreAuto = (d: Dispositivo, puerta?: string) =>
-  d.nombre ?? (d.ip === puerta ? "Router" : d.fabricante ?? "");
+  d.nombre ?? (d.ip === puerta ? "Router" : repetidores.has(d.mac) ? "Repetidor" : d.fabricante ?? "");
 const nombreDe = (d: Dispositivo, puerta?: string) =>
   d.nombre_manual ?? (nombreAuto(d, puerta) || (d.privado ? "MAC privada" : "Sin nombre"));
 const esNuevo = (d: Dispositivo) => !d.conocido && !d.nombre_manual && !d.tipo_manual && Date.now() - new Date(d.primero).getTime() < 86400000;
@@ -143,6 +148,7 @@ function msg(t: string, err = false) {
 
 function pintar(v: RedView) {
   estado = v;
+  repetidores = new Set(v.dispositivos.map(d => d.via).filter((m): m is string => !!m && v.dispositivos.some(x => x.mac === m)));
   pintarEsquema(v);
   pintarRouter(v);
   pintarConexion(v);
@@ -154,7 +160,7 @@ function pintar(v: RedView) {
 
 /* ---------- esquema ---------- */
 
-type Nodo = { tipo: string; nombre: string; ip: string; mac: string | null; clase: string };
+type Nodo = { tipo: string; nombre: string; ip: string; mac: string | null; clase: string; via: string | null };
 
 let anchoEsq = 0;
 function pintarEsquema(v: RedView, forzar = true) {
@@ -170,13 +176,18 @@ function pintarEsquema(v: RedView, forzar = true) {
   const enlaceTuyo = !v.local ? "" : w ? (w.banda === "2,4 GHz" ? "ln w24" : "ln wifi") : "ln";
 
   const nodos: Nodo[] = [];
-  if (v.local) nodos.push({ tipo: "pc", nombre: "Este PC", ip: v.local.ip, mac: null, clase: "tu" });
+  if (v.local) nodos.push({ tipo: "pc", nombre: "Este PC", ip: v.local.ip, mac: null, clase: "tu", via: null });
   for (const d of v.dispositivos) {
     if (d.ip === puerta) continue;
     const viejo = barrido && new Date(d.ultimo).getTime() < barrido - 120000;
-    nodos.push({ tipo: tipoDe(d, puerta), nombre: nombreDe(d, puerta), ip: d.ip, mac: d.mac, clase: esNuevo(d) ? "nuevo" : viejo ? "viejo" : "" });
+    nodos.push({ tipo: tipoDe(d, puerta), nombre: nombreDe(d, puerta), ip: d.ip, mac: d.mac, clase: esNuevo(d) ? "nuevo" : viejo ? "viejo" : "", via: d.via ?? null });
   }
-  const grupos = GRUPOS.map(([n, ts]) => [n, nodos.filter(x => ts.includes(x.tipo))] as [string, Nodo[]]).filter(g => g[1].length);
+  // Los repetidores salen colgando del router con lo suyo debajo; lo demás, por categoría.
+  const deRepetidor = (x: Nodo) => !!x.mac && repetidores.has(x.mac) || !!x.via && repetidores.has(x.via);
+  const grupos: [string, Nodo[], Nodo?][] = [
+    ...GRUPOS.map(([n, ts]) => [n, nodos.filter(x => !deRepetidor(x) && ts.includes(x.tipo))] as [string, Nodo[]]),
+    ...nodos.filter(x => x.mac && repetidores.has(x.mac)).map(r => [r.nombre, nodos.filter(x => x.via === r.mac), r] as [string, Nodo[], Nodo]),
+  ].filter(g => g[1].length);
   $("red-esq-h").textContent = `Esquema de red · ${nodos.length} dispositivo${nodos.length === 1 ? "" : "s"}`;
 
   const CW = W < 520 ? 74 : 92, CH = 102, estrecho = W < 680;
@@ -192,14 +203,16 @@ function pintarEsquema(v: RedView, forzar = true) {
 
   const rx = W / 2, ry = 118;
   let s = `<path class="ln" d="M${rx} 44V${ry - 19}" stroke-width="2"/>`;
-  type Caja = { n: string; l: Nodo[]; x0: number; bw: number; y0: number; cols: number };
+  // Un repetidor ocupa 84 px más arriba de sus aparatos: su nodo y la línea que baja de él.
+  const REP = 84;
+  type Caja = { n: string; l: Nodo[]; x0: number; bw: number; y0: number; cols: number; rep?: Nodo };
   const cajas: Caja[] = [];
   if (!estrecho) {
     const total = nodos.length || 1, libre = W - 24;
     let x0 = 12;
-    for (const [n, l] of grupos) {
-      const bw = Math.max(CW * 1.5, libre * l.length / total);
-      cajas.push({ n, l, x0, bw, y0: 244, cols: Math.max(1, Math.floor(bw / CW)) });
+    for (const [n, l, rep] of grupos) {
+      const bw = Math.max(CW * (rep ? 2 : 1.5), libre * (l.length + (rep ? 1 : 0)) / total);
+      cajas.push({ n, l, x0, bw, y0: 244 + (rep ? REP - 4 : 0), cols: Math.max(1, Math.floor(bw / CW)), rep });
       x0 += bw;
     }
     // Si los mínimos se pasan del ancho, se reparte otra vez a partes iguales.
@@ -209,22 +222,33 @@ function pintarEsquema(v: RedView, forzar = true) {
     }
   } else {
     let y0 = 244;
-    for (const [n, l] of grupos) {
+    for (const [n, l, rep] of grupos) {
       const cols = Math.max(1, Math.floor((W - 40) / CW));
-      cajas.push({ n, l, x0: 32, bw: W - 40, y0, cols });
+      if (rep) y0 += REP - 20;
+      cajas.push({ n, l, x0: 32, bw: W - 40, y0, cols, rep });
       y0 += Math.ceil(l.length / cols) * CH + 60;
     }
   }
   let H = 200;
-  for (const { n, l, x0, bw, y0, cols } of cajas) {
+  for (const { n, l, x0, bw, y0, cols, rep } of cajas) {
     const usadas = Math.min(cols, l.length), izq = estrecho ? x0 : x0 + (bw - usadas * CW) / 2;
-    const hx = estrecho ? x0 : izq + usadas * CW / 2, hy = y0 - 34, lomo = izq + 4;
+    const hx = estrecho ? (rep ? x0 + 20 : x0) : izq + usadas * CW / 2, hy = y0 - 34, lomo = izq + 4;
     const pos = (k: number) => [izq + CW / 2 + (k % cols) * CW, y0 + 22 + Math.floor(k / cols) * CH];
     const filas = Math.ceil(l.length / cols);
-    s += estrecho ? `<path class="ln" d="M${rx} ${ry + 19}V${ry + 64}H14V${hy - 4}H${hx - 4}" stroke-width="1.5"/>`
-                  : `<path class="ln" d="M${rx} ${ry + 19}V${ry + 64}H${hx}V${hy - 12}" stroke-width="1.5"/>`;
-    s += `<text class="hub" x="${hx}" y="${hy}" text-anchor="${estrecho ? "start" : "middle"}">${esc(n)} · ${l.length}</text>`;
-    s += `<path class="ln" d="M${hx} ${hy + 6}V${hy + 12}H${lomo}V${pos((filas - 1) * cols)[1] - 36}" stroke-width="1.2"/>`;
+    if (rep) {
+      // Router → repetidor → sus aparatos.
+      const ryy = y0 - REP;
+      s += estrecho ? `<path class="ln" d="M${rx} ${ry + 19}V${ry + 64}H14V${ryy}H${hx - 19}" stroke-width="1.5"/>`
+                    : `<path class="ln" d="M${rx} ${ry + 19}V${ry + 64}H${hx}V${ryy - 19}" stroke-width="1.5"/>`;
+      s += `<text class="hub" x="${hx + 26}" y="${ryy - 8}">${l.length} por aquí</text>`;
+      s += `<path class="ln" d="M${hx} ${hy + 6}V${hy + 12}H${lomo}V${pos((filas - 1) * cols)[1] - 36}" stroke-width="1.2"/>`;
+      s += nodo(hx, ryy, rep.tipo, rep.nombre, rep.ip, rep.clase, rep.mac);
+    } else {
+      s += estrecho ? `<path class="ln" d="M${rx} ${ry + 19}V${ry + 64}H14V${hy - 4}H${hx - 4}" stroke-width="1.5"/>`
+                    : `<path class="ln" d="M${rx} ${ry + 19}V${ry + 64}H${hx}V${hy - 12}" stroke-width="1.5"/>`;
+      s += `<text class="hub" x="${hx}" y="${hy}" text-anchor="${estrecho ? "start" : "middle"}">${esc(n)} · ${l.length}</text>`;
+      s += `<path class="ln" d="M${hx} ${hy + 6}V${hy + 12}H${lomo}V${pos((filas - 1) * cols)[1] - 36}" stroke-width="1.2"/>`;
+    }
     l.forEach((d, k) => {
       const [cx, cy] = pos(k);
       const cls = d.clase === "tu" ? enlaceTuyo : "ln";
@@ -247,7 +271,7 @@ function pintarEsquema(v: RedView, forzar = true) {
   const linea = (cls: string, t: string) => `<span><svg viewBox="0 0 34 8"><path class="${cls}" d="M0 4h34" stroke-width="1.5"/></svg>${t}</span>`;
   $("red-leyenda").innerHTML = [
     w ? linea(enlaceTuyo === "ln w24" ? "ln w24" : "ln wifi", `tu PC · Wi-Fi ${w.banda}`) : v.local ? linea("ln", "tu PC · cable") : "",
-    `<span class="muted">cómo llega cada aparato solo lo sabe el router · atenuado: no se vio en el último barrido</span>`,
+    `<span class="muted">lo que va por un repetidor cuelga de él; del resto, cómo llega solo lo sabe el router · atenuado: no se vio en el último barrido</span>`,
     `<span class="alerta">rojo: nuevo o sin nombrar</span>`,
   ].join("");
   $("red-leyenda").querySelectorAll("path").forEach(p => p.setAttribute("stroke", K.ph));
@@ -598,8 +622,9 @@ function pintarDispositivos(v: RedView) {
     + lista.map(d => {
       const t = tipoDe(d, puerta), auto = tipoAuto(d, puerta);
       const viejo = barrido && new Date(d.ultimo).getTime() < barrido - 120000;
-      const est = d.ip === puerta ? `<span class="tag">ROUTER</span>` : esNuevo(d) ? `<span class="tag nuevo">NUEVO</span>` : "";
-      const sub = d.modelo && d.modelo !== nombreDe(d, puerta) ? `<small>${esc(d.modelo)}</small>` : d.privado ? `<small>MAC privada</small>` : d.mac.includes("@") ? `<small>Por el repetidor</small>` : "";
+      const est = d.ip === puerta ? `<span class="tag">ROUTER</span>` : esNuevo(d) ? `<span class="tag nuevo">NUEVO</span>` : repetidores.has(d.mac) ? `<span class="tag">REPETIDOR</span>` : "";
+      const rep = d.via ? v.dispositivos.find(x => x.mac === d.via) : undefined;
+      const sub = d.modelo && d.modelo !== nombreDe(d, puerta) ? `<small>${esc(d.modelo)}</small>` : d.via ? `<small>Por ${rep ? esc(nombreDe(rep, puerta)) : "el repetidor"}</small>` : d.privado ? `<small>MAC privada</small>` : "";
       if (editando) return `<div class="dev ed" data-mac="${esc(d.mac)}"><svg class="ico"><use href="#i-${t}"/></svg>
         <input type="text" value="${esc(d.nombre_manual ?? nombreAuto(d, puerta))}" placeholder="${d.privado ? "MAC privada" : "Sin nombre"}" aria-label="Nombre" maxlength="40">
         <select aria-label="Tipo"><option value="">Auto: ${esc(NOMBRE_TIPO[auto.tipo])}${auto.supuesto ? "?" : ""}</option>${opciones(d.tipo_manual ?? "")}</select>
@@ -785,7 +810,10 @@ function demo(): RedView {
       d(140, null, null, "", { privado: true }),
       d(131, "Cocina", "Google", "_googlecast._tcp", { modelo: "Google Nest Mini" }),
       d(150, null, "Roborock"), d(151, null, "BSH Hausgeräte"), d(152, null, "Espressif"),
-      d(122, "PS5", "Sony Interactive Entertainment"),
+      d(149, null, null, "", { mac: "42:e1:5d:54:1b:cb" }),
+      d(122, "PS5", "Sony Interactive Entertainment", "", { via: "42:e1:5d:54:1b:cb" }),
+      d(162, null, null, "", { mac: "42:e1:5d:54:1b:cb@192.168.1.162", via: "42:e1:5d:54:1b:cb" }),
+      d(132, "Galaxy S24", "Samsung", "", { privado: true, via: "42:e1:5d:54:1b:cb" }),
       d(188, null, null, "", { privado: true, primero: iso(3 * 3600000) }),
       d(160, null, "Tuya Smart", "", { ultimo: iso(5 * 3600000) }),
     ],

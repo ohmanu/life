@@ -258,6 +258,36 @@ pub struct Panel {
     /// Listas de canales por banda y ancho, como las da el panel.
     pub listas: Vec<(String, String, String)>,
     pub propuestas: Vec<Propuesta>,
+    /// Clientes que conoce el router (Wi-Fi y cable), con su MAC real aunque vayan por un repetidor.
+    #[serde(default)]
+    pub clientes: Vec<Cliente>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug, PartialEq)]
+pub struct Cliente {
+    pub ip: String,
+    /// En minúsculas con dos puntos, como las de la tabla ARP.
+    pub mac: String,
+    pub nombre: Option<String>,
+}
+
+/// MAC del panel («AA-BB-…» o «aa:bb:…») en el formato de LIFE; None si no es una MAC.
+pub fn normalizar_mac(s: &str) -> Option<String> {
+    let h: String = s.chars().filter(char::is_ascii_hexdigit).collect::<String>().to_lowercase();
+    (h.len() == 12 && h != "000000000000").then(|| h.as_bytes().chunks(2).map(|c| std::str::from_utf8(c).unwrap_or("00")).collect::<Vec<_>>().join(":"))
+}
+
+fn clientes(listas: &[&[Inst]]) -> Vec<Cliente> {
+    let g = |m: &Inst, k: &str| m.get(k).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let mut out: Vec<Cliente> = Vec::new();
+    for m in listas.iter().flat_map(|l| l.iter()) {
+        let (Some(ip), Some(mac)) = (g(m, "IPAddress").filter(|s| s.parse::<std::net::Ipv4Addr>().is_ok()), g(m, "MACAddress").and_then(|s| normalizar_mac(&s))) else { continue };
+        if out.iter().any(|c| c.ip == ip) {
+            continue;
+        }
+        out.push(Cliente { ip, mac, nombre: g(m, "AliasName").or_else(|| g(m, "HostName")) });
+    }
+    out
 }
 
 pub async fn leer(s: &Sesion) -> Result<Panel, String> {
@@ -266,6 +296,7 @@ pub async fn leer(s: &Sesion) -> Result<Panel, String> {
     let onoff = s.datos("wlanBasic", "wlan_basiconoff_lua.lua").await.unwrap_or_default();
     let st = s.datos("localNetStatus", "wlan_status_lua.lua").await.unwrap_or_default();
     let cli = s.datos("localNetStatus", "accessdev_ssiddev_lua.lua").await.unwrap_or_default();
+    let lan = s.datos("localNetStatus", "accessdev_landevs_lua.lua").await.unwrap_or_default();
     let radar = s.datos("wifiRadar", "wlan_radar_lua.lua").await.unwrap_or_default();
     let steer = s.datos("wlanbandsteer", "wlan_band_steering_lua.lua").await.unwrap_or_default();
     let g = |m: &Inst, k: &str| m.get(k).cloned().unwrap_or_default();
@@ -306,6 +337,7 @@ pub async fn leer(s: &Sesion) -> Result<Panel, String> {
         band_steering: steer.first().map(|m| g(m, "BandSteering") == "1").unwrap_or(false),
         listas,
         propuestas: vec![],
+        clientes: clientes(&[&cli, &lan]),
     };
     p.propuestas = proponer(&p);
     Ok(p)
@@ -445,6 +477,22 @@ mod tests {
     const XML: &str = "<ajax_response_xml_root><IF_ERRORSTR>SUCC</IF_ERRORSTR><OBJ_WLANSETTING_ID><Instance><ParaName>_InstID</ParaName><ParaValue>DEV.WIFI.RD2</ParaValue><ParaName>Band</ParaName><ParaValue>5GHz</ParaValue><ParaName>AutoChannelEnabled</ParaName><ParaValue>0</ParaValue><ParaName>Channel</ParaName><ParaValue>36</ParaValue><ParaName>BandWidth</ParaName><ParaValue>40MHz</ParaValue><ParaName>TxPower</ParaName><ParaValue>100%</ParaValue></Instance></OBJ_WLANSETTING_ID><OBJ_CHANNEL_ID><Instance><ParaName>_InstID</ParaName><ParaValue>530</ParaValue><ParaName>Band</ParaName><ParaValue>5GHz</ParaValue><ParaName>ChannelList</ParaName><ParaValue>36,40</ParaValue><ParaName>BandWidth</ParaName><ParaValue>80MHz</ParaValue></Instance></OBJ_CHANNEL_ID></ajax_response_xml_root>";
 
     #[test]
+    fn clientes_con_mac_real() {
+        assert_eq!(normalizar_mac("6C-14-6E-F7-83-7A").as_deref(), Some("6c:14:6e:f7:83:7a"));
+        assert_eq!(normalizar_mac("00:00:00:00:00:00"), None);
+        assert_eq!(normalizar_mac("·"), None);
+        let m = |ip: &str, mac: &str, host: &str, alias: &str| -> Inst {
+            [("IPAddress", ip), ("MACAddress", mac), ("HostName", host), ("AliasName", alias)].into_iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+        };
+        let wifi = vec![m("192.168.1.151", "B4:0A:D8:11:22:33", "PS5-123", ""), m("", "AA:BB:CC:DD:EE:FF", "x", "")];
+        let lan = vec![m("192.168.1.151", "B4:0A:D8:11:22:33", "otra", ""), m("192.168.1.20", "00:11:22:33:44:55", "nas", "Mi NAS")];
+        let c = clientes(&[&wifi, &lan]);
+        assert_eq!(c.len(), 2);
+        assert_eq!(c[0], Cliente { ip: "192.168.1.151".into(), mac: "b4:0a:d8:11:22:33".into(), nombre: Some("PS5-123".into()) });
+        assert_eq!(c[1].nombre.as_deref(), Some("Mi NAS"));
+    }
+
+    #[test]
     fn lee_instancias_y_errores() {
         let i = instancias(XML);
         assert_eq!(i.len(), 2);
@@ -478,6 +526,7 @@ mod tests {
             band_steering: false,
             listas: vec![("5GHz".into(), "80MHz".into(), "36,40".into())],
             propuestas: vec![],
+            clientes: vec![],
         };
         let ps = proponer(&p);
         let ids: Vec<&str> = ps.iter().map(|p| p.id.as_str()).collect();

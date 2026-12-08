@@ -504,7 +504,12 @@ async fn red_barrido(app: &AppHandle) -> Result<(), String> {
     let r = async {
         let local = tauri::async_runtime::spawn_blocking(red::local).await.map_err(|e| e.to_string())?.ok_or("Sin red.")?;
         let oui = red_oui(app).await;
-        let (vistos, router) = red::barrer(&local, &oui).await;
+        let clientes: Vec<router::Cliente> = {
+            let state = app.state::<Db>();
+            let conn = state.0.lock().map_err(|e| e.to_string())?;
+            db::ajuste(&conn, "red_panel").ok().flatten().and_then(|s| serde_json::from_str::<router::Panel>(&s).ok()).map(|p| p.clientes).unwrap_or_default()
+        };
+        let (vistos, router) = red::barrer(&local, &oui, &clientes).await;
         let ahora = gmail::utc(chrono::Utc::now());
         let (nuevas, primero) = {
             let state = app.state::<Db>();
@@ -642,6 +647,11 @@ async fn router_revisar(app: AppHandle) -> Result<router::Panel, String> {
     let (u, c) = router_credenciales()?;
     let p = router_leer(&u, &c).await?;
     router_guardar_panel(&app, Some(&p))?;
+    // Con la lista de clientes nueva, un barrido pone ya la MAC real a lo que va por un repetidor.
+    let a = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let _ = red_barrido(&a).await;
+    });
     Ok(p)
 }
 
