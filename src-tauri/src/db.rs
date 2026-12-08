@@ -188,6 +188,8 @@ const MIGRATIONS: &[&str] = &[
     CREATE TABLE red_medidas (ts TEXT PRIMARY KEY, router_ms REAL, inet_ms REAL, perdida REAL NOT NULL, dns_ms REAL, senal INTEGER, rx REAL);
     CREATE TABLE red_arreglos (ts TEXT PRIMARY KEY, accion TEXT NOT NULL, antes REAL, despues REAL, ok INTEGER NOT NULL, detalle TEXT);
     ",
+    // 17 · Red: dispositivo ya revisado (deja de salir como nuevo aunque conserve el nombre captado)
+    "ALTER TABLE red_dispositivos ADD COLUMN conocido INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// Huella de un id de correo (FNV-1a de 64 bits): sirve para reconocerlo sin guardarlo.
@@ -431,6 +433,7 @@ pub struct Dispositivo {
     pub privado: bool,
     pub nombre_manual: Option<String>,
     pub tipo_manual: Option<String>,
+    pub conocido: bool,
     pub primero: String,
     pub ultimo: String,
 }
@@ -462,7 +465,7 @@ pub fn guardar_vistos(conn: &mut Connection, vistos: &[crate::red::Visto], ahora
 
 pub fn dispositivos(conn: &Connection) -> rusqlite::Result<Vec<Dispositivo>> {
     let mut st = conn.prepare(
-        "SELECT mac, ip, nombre, fabricante, servicios, modelo, tipo_upnp, privado, nombre_manual, tipo_manual, primero, ultimo
+        "SELECT mac, ip, nombre, fabricante, servicios, modelo, tipo_upnp, privado, nombre_manual, tipo_manual, primero, ultimo, conocido
          FROM red_dispositivos ORDER BY ultimo DESC",
     )?;
     let rows = st.query_map([], |r| {
@@ -479,6 +482,7 @@ pub fn dispositivos(conn: &Connection) -> rusqlite::Result<Vec<Dispositivo>> {
             tipo_manual: r.get(9)?,
             primero: r.get(10)?,
             ultimo: r.get(11)?,
+            conocido: r.get::<_, i64>(12)? != 0,
         })
     })?;
     rows.collect()
@@ -488,9 +492,17 @@ pub fn dispositivos(conn: &Connection) -> rusqlite::Result<Vec<Dispositivo>> {
 pub fn red_manual(conn: &Connection, mac: &str, nombre: Option<&str>, tipo: Option<&str>) -> rusqlite::Result<usize> {
     let limpio = |s: Option<&str>| s.map(str::trim).filter(|s| !s.is_empty()).map(String::from);
     conn.execute(
-        "UPDATE red_dispositivos SET nombre_manual = ?2, tipo_manual = ?3 WHERE mac = ?1",
+        "UPDATE red_dispositivos SET nombre_manual = ?2, tipo_manual = ?3, conocido = 1 WHERE mac = ?1",
         params![mac, limpio(nombre), limpio(tipo)],
     )
+}
+
+/// Marca dispositivos como revisados: dejan de salir como nuevos.
+pub fn red_conocer(conn: &Connection, macs: &[String]) -> rusqlite::Result<()> {
+    for m in macs {
+        conn.execute("UPDATE red_dispositivos SET conocido = 1 WHERE mac = ?1", [m])?;
+    }
+    Ok(())
 }
 
 pub fn red_olvidar(conn: &Connection, mac: &str) -> rusqlite::Result<usize> {

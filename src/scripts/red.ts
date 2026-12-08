@@ -13,7 +13,7 @@ type Cercana = { ssid: string; bssid: string; canal: number; banda: string; sena
 type WifiEstado = { wifi: Wifi | null; cercanas: Cercana[]; sin_permiso: boolean; adaptador: boolean };
 type Dispositivo = {
   mac: string; ip: string; nombre: string | null; fabricante: string | null; servicios: string; modelo: string | null;
-  tipo_upnp: string | null; privado: boolean; nombre_manual: string | null; tipo_manual: string | null; primero: string; ultimo: string;
+  tipo_upnp: string | null; privado: boolean; nombre_manual: string | null; tipo_manual: string | null; conocido?: boolean; primero: string; ultimo: string;
 };
 type Medida = { ts: string; router_ms: number | null; inet_ms: number | null; perdida: number; dns_ms: number | null; senal: number | null; rx: number | null };
 type Router = {
@@ -106,7 +106,7 @@ const nombreAuto = (d: Dispositivo, puerta?: string) =>
   d.nombre ?? (d.ip === puerta ? "Router" : d.fabricante ?? "");
 const nombreDe = (d: Dispositivo, puerta?: string) =>
   d.nombre_manual ?? (nombreAuto(d, puerta) || (d.privado ? "MAC privada" : "Sin nombre"));
-const esNuevo = (d: Dispositivo) => !d.nombre_manual && !d.tipo_manual && Date.now() - new Date(d.primero).getTime() < 86400000;
+const esNuevo = (d: Dispositivo) => !d.conocido && !d.nombre_manual && !d.tipo_manual && Date.now() - new Date(d.primero).getTime() < 86400000;
 
 /* ---------- estado ---------- */
 
@@ -564,9 +564,20 @@ async function guardarDispositivo(fila: HTMLElement) {
   try {
     await invoke("red_dispositivo", { mac, nombre: nombre || null, tipo: tipo || null, olvidar: false });
     const d = estado.dispositivos.find(x => x.mac === mac);
-    if (d) { d.nombre_manual = nombre.trim() || null; d.tipo_manual = tipo || null; }
+    if (d) { d.nombre_manual = nombre || null; d.tipo_manual = tipo || null; d.conocido = true; }
     (fila.querySelector(".ico use") as SVGUseElement).setAttribute("href", `#i-${d ? tipoDe(d, estado.local?.puerta) : "desconocido"}`);
     pintarEsquema(estado);
+  } catch (e) { msg(String(e), true); }
+}
+
+/** Al pulsar «Hecho» los nuevos quedan revisados, aunque se quede el nombre captado. */
+async function conocerNuevos() {
+  if (!estado) return;
+  const nuevos = estado.dispositivos.filter(esNuevo);
+  if (!nuevos.length) return;
+  try {
+    if (TAURI) await invoke("red_conocidos", { macs: nuevos.map(d => d.mac) });
+    nuevos.forEach(d => { d.conocido = true; });
   } catch (e) { msg(String(e), true); }
 }
 
@@ -607,7 +618,11 @@ export function iniciarRed(alHecho?: () => void) {
     try { pintar(await invoke<RedView>("red_barrer")); }
     catch (e) { msg(String(e), true); b.disabled = false; b.textContent = "Barrer ahora"; }
   });
-  $("red-editar").addEventListener("click", () => { if (editando) alHecho?.(); editando = !editando; if (estado) pintarDispositivos(estado); });
+  $("red-editar").addEventListener("click", async () => {
+    if (editando) { alHecho?.(); await conocerNuevos(); }
+    editando = !editando;
+    if (estado) pintar(estado);
+  });
   $("red-devs").addEventListener("change", e => {
     const fila = (e.target as HTMLElement).closest<HTMLElement>(".dev[data-mac]");
     if (fila && editando) guardarDispositivo(fila);

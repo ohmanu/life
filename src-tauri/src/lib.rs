@@ -619,6 +619,14 @@ fn red_dispositivo(app: AppHandle, mac: String, nombre: Option<String>, tipo: Op
     Ok(())
 }
 
+/// Da por revisados los dispositivos nuevos al pulsar «Hecho» en la lista.
+#[tauri::command]
+fn red_conocidos(app: AppHandle, macs: Vec<String>) -> Result<(), String> {
+    let state = app.state::<Db>();
+    let conn = state.0.lock().map_err(|e| e.to_string())?;
+    db::red_conocer(&conn, &macs).map_err(|e| e.to_string())
+}
+
 /// Abre el panel del router (solo la puerta de enlace) o el permiso de ubicación de Windows.
 #[tauri::command]
 fn red_abrir(app: AppHandle, que: String) -> Result<(), String> {
@@ -1732,6 +1740,7 @@ pub fn run() {
             red_velocidad,
             red_arreglar,
             red_dispositivo,
+            red_conocidos,
             red_abrir
         ])
         .run(tauri::generate_context!())
