@@ -83,29 +83,27 @@ const tabs = [
         <!-- HOY -->
         <section class="view" id="v-hoy" role="tabpanel" aria-labelledby="tab-hoy">
           <div class="grid">
-            <div class="cell c-7">
-              <div class="cell-h"><h3 id="parte-h">Parte del día</h3>
-                <span class="parte-tabs" id="parte-tabs" hidden role="group" aria-label="Parte">
-                  <button type="button" class="btn" data-parte="diario" aria-pressed="true">Día</button><button type="button" class="btn" data-parte="semanal" aria-pressed="false">Semana</button>
-                </span><span class="jp">本日の報告</span></div>
-              <div class="frame" data-ch="CH 140.85"><ul class="brief" id="brief"></ul></div>
-              <div class="foot"><span id="parte-origen">GENERADO EN LOCAL</span><span><span id="brief-time"></span> <button class="btn" type="button" id="parte-regen" hidden>Regenerar</button></span></div>
-            </div>
-            <div class="cell c-5">
+            <div class="cell c-4 hoy-radar">
               <div class="cell-h"><h3>Radar de vida</h3><span class="jp">生活レーダー</span></div>
               <div class="radar" id="radar-vista"><svg id="radar" viewBox="0 0 300 300" role="img" aria-label="Radar de vida"></svg></div>
               <div class="radar-nota" id="radar-nota"></div>
               <svg class="heat-svg" id="radar-hist" viewBox="0 0 300 44" role="img" aria-label="Forma del radar en las últimas semanas"></svg>
               <div class="foot"><span id="radar-foot">SIN SEÑAL</span><button class="btn" type="button" id="radar-recalc" hidden>Recalcular</button></div>
             </div>
-            <div class="cell c-12" id="ask-cell">
-              <div class="cell-h"><h3>Pregunta a LIFE</h3><span class="jp">質問</span></div>
-              <form class="field ask" id="ask-form" autocomplete="off">
-                <input id="ask-q" type="text" maxlength="400" placeholder="¿Cuánto gasté en restaurantes este año? ¿Qué publicación de Instagram fue mejor este mes?" aria-label="Pregunta a LIFE" spellcheck="true" />
-                <button class="btn solid" type="submit" id="ask-go">Preguntar</button>
-              </form>
-              <div class="frame ask-out" id="ask-out" data-ch="RX" hidden><div id="ask-a"></div></div>
-              <div class="foot"><span id="ask-foot">CLAUDE RESPONDE CON TUS DATOS DE LIFE · NO GUARDA LA PREGUNTA</span></div>
+            <div class="cell c-8 hoy-heat">
+              <div class="cell-h"><h3>Gastos · 52 semanas</h3><span class="jp">支出</span></div>
+              <div class="heat-wrap"><svg class="heat-svg" id="heat-gas" viewBox="0 0 776 120" style="min-width:640px" role="img" aria-label="Mapa de gastos por día del último año"></svg></div>
+              <div class="foot"><span id="heat-gas-foot"></span><span>COLOR SEGÚN LO GASTADO · PASA EL RATÓN POR UN DÍA</span></div>
+            </div>
+            <div class="cell c-8 hoy-heat">
+              <div class="cell-h"><h3>Publicaciones · 52 semanas</h3><span class="jp">投稿</span></div>
+              <div class="heat-wrap"><svg class="heat-svg" id="heat-ig" viewBox="0 0 776 120" style="min-width:640px" role="img" aria-label="Mapa de publicaciones e historias de Instagram del último año"></svg></div>
+              <div class="foot"><span id="heat-ig-foot"></span><span>HISTORIAS DESDE QUE LIFE LAS VA GUARDANDO</span></div>
+            </div>
+            <div class="cell c-8 hoy-heat">
+              <div class="cell-h"><h3>Contribuciones · 52 semanas</h3><span class="jp">貢献</span></div>
+              <div class="heat-wrap"><svg class="heat-svg" id="heat" viewBox="0 0 776 120" style="min-width:640px" role="img" aria-label="Mapa de contribuciones de GitHub del último año"></svg></div>
+              <div class="foot"><span id="heat-sync">SIN SINCRONIZAR</span><span>CADA HORA</span></div>
             </div>
             <div class="cell c-12">
               <div class="kpis five">
@@ -116,20 +114,22 @@ const tabs = [
                 <div class="kpi"><div class="k">Racha GitHub</div><div class="v" data-k="streak">—</div><div class="d" data-k="longest"></div></div>
               </div>
             </div>
-            <div class="cell c-12">
-              <div class="cell-h"><h3>Gastos · 52 semanas</h3><span class="jp">支出</span></div>
-              <div class="heat-wrap"><svg class="heat-svg" id="heat-gas" viewBox="0 0 776 120" style="min-width:640px" role="img" aria-label="Mapa de gastos por día del último año"></svg></div>
-              <div class="foot"><span id="heat-gas-foot"></span><span>COLOR SEGÚN LO GASTADO · PASA EL RATÓN POR UN DÍA</span></div>
+            <div class="cell c-6">
+              <div class="cell-h"><h3 id="parte-h">Parte del día</h3>
+                <span class="parte-tabs" id="parte-tabs" hidden role="group" aria-label="Parte">
+                  <button type="button" class="btn" data-parte="diario" aria-pressed="true">Día</button><button type="button" class="btn" data-parte="semanal" aria-pressed="false">Semana</button>
+                </span><span class="jp">本日の報告</span></div>
+              <div class="frame" data-ch="CH 140.85"><ul class="brief" id="brief"></ul></div>
+              <div class="foot"><span id="parte-origen">GENERADO EN LOCAL</span><span><span id="brief-time"></span> <button class="btn" type="button" id="parte-regen" hidden>Regenerar</button></span></div>
             </div>
-            <div class="cell c-12">
-              <div class="cell-h"><h3>Publicaciones · 52 semanas</h3><span class="jp">投稿</span></div>
-              <div class="heat-wrap"><svg class="heat-svg" id="heat-ig" viewBox="0 0 776 120" style="min-width:640px" role="img" aria-label="Mapa de publicaciones e historias de Instagram del último año"></svg></div>
-              <div class="foot"><span id="heat-ig-foot"></span><span>HISTORIAS DESDE QUE LIFE LAS VA GUARDANDO</span></div>
-            </div>
-            <div class="cell c-12">
-              <div class="cell-h"><h3>Contribuciones · 52 semanas</h3><span class="jp">貢献</span></div>
-              <div class="heat-wrap"><svg class="heat-svg" id="heat" viewBox="0 0 776 120" style="min-width:640px" role="img" aria-label="Mapa de contribuciones de GitHub del último año"></svg></div>
-              <div class="foot"><span id="heat-sync">SIN SINCRONIZAR</span><span>CADA HORA</span></div>
+            <div class="cell c-6" id="ask-cell">
+              <div class="cell-h"><h3>Pregunta a LIFE</h3><span class="jp">質問</span></div>
+              <form class="field ask" id="ask-form" autocomplete="off">
+                <input id="ask-q" type="text" maxlength="400" placeholder="¿Cuánto gasté en restaurantes este año? ¿Qué publicación de Instagram fue mejor este mes?" aria-label="Pregunta a LIFE" spellcheck="true" />
+                <button class="btn solid" type="submit" id="ask-go">Preguntar</button>
+              </form>
+              <div class="frame ask-out" id="ask-out" data-ch="RX" hidden><div id="ask-a"></div></div>
+              <div class="foot"><span id="ask-foot">CLAUDE RESPONDE CON TUS DATOS DE LIFE · NO GUARDA LA PREGUNTA</span></div>
             </div>
           </div>
         </section>
