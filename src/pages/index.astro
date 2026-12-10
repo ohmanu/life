@@ -87,12 +87,20 @@ const tabs = [
         <!-- HOY -->
         <section class="view" id="v-hoy" role="tabpanel" aria-labelledby="tab-hoy">
           <div class="grid">
-            <div class="cell c-4 hoy-radar">
-              <div class="cell-h"><h3>Radar de vida</h3><span class="jp">生活レーダー</span></div>
-              <div class="radar" id="radar-vista"><svg id="radar" viewBox="0 0 300 300" role="img" aria-label="Radar de vida"></svg></div>
-              <div class="radar-nota" id="radar-nota"></div>
-              <svg class="heat-svg" id="radar-hist" viewBox="0 0 300 44" role="img" aria-label="Forma del radar en las últimas semanas"></svg>
-              <div class="foot"><span id="radar-foot">SIN SEÑAL</span><button class="btn" type="button" id="radar-recalc" hidden>Recalcular</button></div>
+            <div class="hoy-lado">
+              <div class="cell hoy-radar">
+                <div class="cell-h"><h3>Radar de vida</h3><span class="jp">生活レーダー</span></div>
+                <div class="radar" id="radar-vista"><svg id="radar" viewBox="0 0 300 300" role="img" aria-label="Radar de vida"></svg></div>
+                <div class="radar-nota" id="radar-nota"></div>
+                <svg class="heat-svg" id="radar-hist" viewBox="0 0 300 44" role="img" aria-label="Forma del radar en las últimas semanas"></svg>
+                <div class="foot"><span id="radar-foot">SIN SEÑAL</span><button class="btn" type="button" id="radar-recalc" hidden>Recalcular</button></div>
+              </div>
+              <div class="cell">
+                <div class="kpis two">
+                  <div class="kpi"><div class="k" data-m="gas_k">Gastos</div><div class="v money" data-m="gas">—</div><div class="d money" data-m="gas_d"></div></div>
+                  <div class="kpi"><div class="k">Seguidores Instagram</div><div class="v" data-i="seg">—</div><div class="d" data-i="seg_d"></div></div>
+                </div>
+              </div>
             </div>
             <div class="cell c-8 hoy-heat">
               <div class="cell-h"><h3>Gastos · 52 semanas</h3><span class="jp">支出</span></div>
@@ -108,15 +116,6 @@ const tabs = [
               <div class="cell-h"><h3>Contribuciones · 52 semanas</h3><span class="jp">貢献</span></div>
               <div class="heat-wrap"><svg class="heat-svg" id="heat" viewBox="0 0 776 120" style="min-width:640px" role="img" aria-label="Mapa de contribuciones de GitHub del último año"></svg></div>
               <div class="foot"><span id="heat-sync">SIN SINCRONIZAR</span><span>CADA HORA</span></div>
-            </div>
-            <div class="cell c-12">
-              <div class="kpis five">
-                <div class="kpi"><div class="k">Encargos sin responder</div><div class="v" data-e="sin">—</div><div class="d" data-e="sin_d"></div></div>
-                <div class="kpi"><div class="k">Patrimonio</div><div class="v money" data-m="saldo">—</div><div class="d money" data-m="saldo_d"></div></div>
-                <div class="kpi"><div class="k" data-m="gas_k">Gastos</div><div class="v money" data-m="gas">—</div><div class="d money" data-m="gas_d"></div></div>
-                <div class="kpi"><div class="k">Seguidores Instagram</div><div class="v" data-i="seg">—</div><div class="d" data-i="seg_d"></div></div>
-                <div class="kpi"><div class="k">Racha GitHub</div><div class="v" data-k="streak">—</div><div class="d" data-k="longest"></div></div>
-              </div>
             </div>
             <div class="cell c-6">
               <div class="cell-h"><h3 id="parte-h">Parte del día</h3>
