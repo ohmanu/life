@@ -898,7 +898,8 @@ function igPosts(ig: Instagram | null) {
   const best = (k: keyof IgPost) => Math.max(0, ...posts.map(p => (p[k] as number | null) ?? 0));
   const tops = { reach: best("reach"), views: best("views"), likes: best("likes") };
   const cell = (v: number | null, top?: number) => `<span class="n${top && v && v === top ? " best" : ""}">${num(v)}</span>`;
-  el.innerHTML = `<div class="post head"><span>Fecha</span><span>Tipo</span><span>Texto</span><span class="n">Alcance</span><span class="n">Vistas</span><span class="n">Me gusta</span><span class="n">Coment.</span><span class="n">Guard.</span><span class="n">Compart.</span></div>`
+  const ico = (i: string, t: string) => `<span class="n" title="${t}"><svg class="ih" role="img" aria-label="${t}"><use href="#i-${i}"/></svg></span>`;
+  el.innerHTML = `<div class="post head"><span>Fecha</span><span>Tipo</span><span>Texto</span><span class="n">Alcance</span><span class="n">Vistas</span>${ico("megusta", "Me gusta")}${ico("comentario", "Comentarios")}${ico("guardado", "Guardados")}${ico("compartido", "Compartidos")}</div>`
     + posts.map(p => `<div class="post">
       <span class="muted">${ddmm(new Date(p.timestamp))}.${new Date(p.timestamp).getFullYear() % 100}</span>
       <span class="tp">${TIPO_IG[p.product] ?? esc(p.media_type)}</span>

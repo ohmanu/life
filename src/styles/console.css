@@ -342,8 +342,11 @@ button { font: inherit; }
 .posts { display: grid; max-height: 420px; overflow-y: auto; padding-right: var(--s3); scrollbar-gutter: stable; }
 .posts::-webkit-scrollbar { width: 8px; }
 .posts::-webkit-scrollbar-thumb { background: var(--grid); }
-.post { display: grid; grid-template-columns: 5.4em 4.4em minmax(0, 1fr) repeat(6, 4.6em); gap: var(--s2); align-items: center; font-size: 12px; padding: 5px 0; border-top: 1px dashed var(--grid); }
+/* Columnas en px: la cabecera lleva letra más pequeña y con em no cuadraría con las filas. */
+.post { display: grid; grid-template-columns: 65px 53px minmax(0, 1fr) repeat(6, 55px); gap: var(--s2); align-items: center; font-size: 12px; padding: 5px 0; border-top: 1px dashed var(--grid); }
 .post.head { color: var(--grid); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; border-top: 0; position: sticky; top: 0; background: var(--bg); }
+.post.head .n { letter-spacing: 0; }
+.post.head .ih { width: 15px; height: 15px; display: block; margin-left: auto; color: var(--text); }
 .post .tx { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hi); }
 .post a.tx { text-decoration: none; cursor: var(--cur-link); }
 .post a.tx:hover { color: var(--ph); text-shadow: var(--glow); }
